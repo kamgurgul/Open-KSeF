@@ -51,7 +51,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,7 +102,6 @@ import openksef.shared.generated.resources.action_expand_filters
 import openksef.shared.generated.resources.action_logout
 import openksef.shared.generated.resources.action_ok
 import openksef.shared.generated.resources.action_refresh
-import openksef.shared.generated.resources.action_search
 import openksef.shared.generated.resources.action_send_invoice
 import openksef.shared.generated.resources.action_settings
 import openksef.shared.generated.resources.invoices_count
@@ -156,7 +154,6 @@ fun InvoiceListScreen(
         onSubjectTypeChanged = viewModel::onSubjectTypeChanged,
         onDateFromChanged = viewModel::onDateFromChanged,
         onDateToChanged = viewModel::onDateToChanged,
-        onSearchClick = viewModel::onSearchClicked,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onLoadNextPage = viewModel::onLoadNextPage,
         snackbarHostState = snackbarHostState,
@@ -175,7 +172,6 @@ fun InvoiceListScreen(
     onSubjectTypeChanged: (InvoiceSubjectType) -> Unit,
     onDateFromChanged: (String) -> Unit,
     onDateToChanged: (String) -> Unit,
-    onSearchClick: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onLoadNextPage: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -414,7 +410,7 @@ fun InvoiceListScreen(
                                 ) {
                                     Text(
                                         DateFormatter.format(uiState.dateFrom),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -428,15 +424,11 @@ fun InvoiceListScreen(
                                 ) {
                                     Text(
                                         DateFormatter.format(uiState.dateTo),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                FilledTonalButton(onClick = onSearchClick) {
-                                    Text(stringResource(Res.string.action_search))
                                 }
                             }
                             Spacer(modifier = Modifier.height(8.dp))

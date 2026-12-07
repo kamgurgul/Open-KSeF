@@ -105,10 +105,6 @@ class InvoiceListViewModel(
         load()
     }
 
-    fun onSearchClicked() {
-        load()
-    }
-
     fun onRefreshClicked() {
         _uiState.update { it.copy(isRefreshing = true) }
         load()
@@ -165,12 +161,17 @@ class InvoiceListViewModel(
         load()
     }
 
+    /** Changing either end of the range starts a new query right away. */
     fun onDateFromChanged(dateFrom: String) {
+        if (_uiState.value.dateFrom == dateFrom) return
         _uiState.update { it.copy(dateFrom = dateFrom) }
+        load()
     }
 
     fun onDateToChanged(dateTo: String) {
+        if (_uiState.value.dateTo == dateTo) return
         _uiState.update { it.copy(dateTo = dateTo) }
+        load()
     }
 
     fun onSearchQueryChanged(query: String) {

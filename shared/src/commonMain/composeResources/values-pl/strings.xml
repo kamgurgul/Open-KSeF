@@ -7,7 +7,6 @@
     <string name="action_ok">OK</string>
     <string name="action_cancel">Anuluj</string>
     <string name="action_back">Wróć</string>
-    <string name="action_search">Szukaj</string>
     <string name="action_refresh">Odśwież</string>
     <string name="action_logout">Wyloguj</string>
     <string name="action_delete">Usuń</string>

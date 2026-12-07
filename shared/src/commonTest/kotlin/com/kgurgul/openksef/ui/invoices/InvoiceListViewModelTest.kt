@@ -58,6 +58,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -218,7 +221,7 @@ class InvoiceListViewModelTest {
     }
 
     @Test
-    fun onSearchClicked_rangeLongerThanApiLimit_showsErrorWithoutRequest() = runTest {
+    fun onDateChanged_rangeLongerThanApiLimit_showsErrorWithoutRequest() = runTest {
         var invoiceCallCount = 0
         val viewModel =
             createViewModelWithRouter(refreshToken = null) { _ ->
@@ -230,9 +233,60 @@ class InvoiceListViewModelTest {
 
         viewModel.onDateFromChanged("2026-01-01")
         viewModel.onDateToChanged("2026-04-11") // 101 days
-        viewModel.onSearchClicked()
 
         assertTrue(viewModel.events.first() is InvoiceListEvent.ShowError)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, invoiceCallCount)
+    }
+
+    @Test
+    fun onDateChanged_validRange_reloadsInvoicesWithoutSearchClick() = runTest {
+        var invoiceCallCount = 0
+        val viewModel =
+            createViewModelWithRouter(refreshToken = null) { _ ->
+                invoiceCallCount++
+                Pair(
+                    HttpStatusCode.OK,
+                    """{"hasMore": false, "isTruncated": false,
+                        "invoices": [${invoiceJson("KSEF-00$invoiceCallCount", "FV/001", "A", "B")}]}""",
+                )
+            }
+        val initial = viewModel.uiState.first { it.dateFrom.isNotBlank() && !it.isLoading }
+        assertEquals(1, invoiceCallCount)
+        val dateTo = LocalDate.parse(initial.dateTo)
+
+        val newDateFrom = dateTo.minus(7, DateTimeUnit.DAY).toString()
+        viewModel.onDateFromChanged(newDateFrom)
+        val afterFrom =
+            viewModel.uiState.first {
+                it.dateFrom == newDateFrom && !it.isLoading && it.invoices.isNotEmpty()
+            }
+        assertEquals(2, invoiceCallCount)
+        assertEquals("KSEF-002", afterFrom.invoices.single().ksefReferenceNumber)
+
+        val newDateTo = dateTo.minus(1, DateTimeUnit.DAY).toString()
+        viewModel.onDateToChanged(newDateTo)
+        val afterTo =
+            viewModel.uiState.first {
+                it.dateTo == newDateTo && !it.isLoading && it.invoices.isNotEmpty()
+            }
+        assertEquals(3, invoiceCallCount)
+        assertEquals("KSEF-003", afterTo.invoices.single().ksefReferenceNumber)
+    }
+
+    @Test
+    fun onDateChanged_sameDate_doesNotReload() = runTest {
+        var invoiceCallCount = 0
+        val viewModel =
+            createViewModelWithRouter(refreshToken = null) { _ ->
+                invoiceCallCount++
+                Pair(HttpStatusCode.OK, emptyListResponse)
+            }
+        val initial = viewModel.uiState.first { it.dateFrom.isNotBlank() && !it.isLoading }
+        assertEquals(1, invoiceCallCount)
+
+        viewModel.onDateFromChanged(initial.dateFrom)
+        viewModel.onDateToChanged(initial.dateTo)
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, invoiceCallCount)
     }
