@@ -112,7 +112,7 @@ class DesktopInvoicePdfExporter : InvoicePdfExporter {
         if (!Desktop.isDesktopSupported()) return
         val desktop = Desktop.getDesktop()
         if (desktop.isSupported(Desktop.Action.OPEN)) {
-            runCatching { desktop.open(file) }
+            val _ = runCatching { desktop.open(file) }
         }
     }
 

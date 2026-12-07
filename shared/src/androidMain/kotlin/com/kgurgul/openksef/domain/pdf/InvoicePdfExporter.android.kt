@@ -65,7 +65,7 @@ class AndroidInvoicePdfExporter(private val context: Context) : InvoicePdfExport
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         // Best effort: the file is already saved even if no PDF viewer is installed.
-        runCatching { context.startActivity(intent) }
+        val _ = runCatching { context.startActivity(intent) }
     }
 
     private companion object {

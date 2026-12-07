@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -20,9 +21,18 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.kgurgul.openksef.MainKt"
+        // Skiko and the bundled SQLite driver load native libraries (restricted since JDK 24)
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
         buildTypes.release.proguard {
             isEnabled.set(false)
+        }
+
+        // Ships an AOT cache (JEP 514) recorded during a training run of the packaged app; the app
+        // quits itself in the training run. Requires packaging with JDK 25+ - the package is built
+        // with the Gradle daemon JVM (gradle/gradle-daemon-jvm.properties).
+        buildTypes.release.aot {
+            mode = AotMode.AotPrebuild
         }
 
         nativeDistributions {

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +32,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.domain.biometric.BiometricPromptText
 import com.kgurgul.openksef.domain.model.KsefEnvironment
 import com.kgurgul.openksef.ui.components.LoadingOverlay
+import kotlinx.coroutines.flow.drop
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_cancel
 import openksef.shared.generated.resources.app_name
@@ -175,20 +177,13 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
-                    value = uiState.token,
-                    onValueChange = onTokenChanged,
-                    label = { Text(stringResource(Res.string.login_token_label)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions =
-                        KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                onLoginClick()
-                            }
-                        ),
+                TokenTextField(
+                    token = uiState.token,
+                    onTokenChanged = onTokenChanged,
+                    onDone = {
+                        focusManager.clearFocus()
+                        onLoginClick()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -282,4 +277,54 @@ fun LoginScreen(
             LoadingOverlay(isLoading = uiState.isLoading)
         }
     }
+}
+
+/**
+ * KSeF token input. [OutlinedSecureTextField] keeps its text in a [TextFieldState], so it is synced
+ * with [token] from the UI state in both directions: user edits are reported via [onTokenChanged]
+ * and tokens set by the ViewModel (e.g. remembered credentials) are pushed into the field.
+ */
+@Composable
+private fun TokenTextField(
+    token: String,
+    onTokenChanged: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Not saveable on purpose: the token must not land in the saved instance state. The ViewModel
+    // keeps it across configuration changes and the field is restored from there.
+    val state = remember { TextFieldState(token) }
+    val sync = remember { TokenSync(lastToken = token) }
+    LaunchedEffect(token) {
+        val text = state.text.toString()
+        // The UI state can lag behind fast typing. Only a change made while the field still matched
+        // the previous token comes from the ViewModel - anything else is an echo of a user edit.
+        if (text != token && text == sync.lastToken) {
+            sync.pushedText = token
+            state.setTextAndPlaceCursorAtEnd(token)
+        }
+        sync.lastToken = token
+    }
+    val currentOnTokenChanged by rememberUpdatedState(onTokenChanged)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }
+            .drop(1)
+            .collect { text ->
+                val pushedByViewModel = text == sync.pushedText
+                sync.pushedText = null
+                if (!pushedByViewModel) currentOnTokenChanged(text)
+            }
+    }
+    OutlinedSecureTextField(
+        state = state,
+        label = { Text(stringResource(Res.string.login_token_label)) },
+        keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onKeyboardAction = { onDone() },
+        modifier = modifier,
+    )
+}
+
+private class TokenSync(var lastToken: String) {
+    var pushedText: String? = null
 }

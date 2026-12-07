@@ -1,11 +1,12 @@
 [versions]
 agp = "9.5.3"
 android-compileSdk = "37"
+android-compileSdkMinor = "2"
 android-minSdk = "24"
 android-targetSdk = "37"
 androidx-activity = "1.13.0"
 androidx-appcompat = "1.8.0"
-androidx-biometric = "1.4.0-rc01"
+androidx-biometric = "1.4.0"
 androidx-core = "1.19.1"
 androidx-core-splashscreen = "1.2.0"
 androidx-espresso = "3.7.0"
@@ -13,13 +14,14 @@ androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
 baselineprofile = "1.5.0"
 benchmarkMacroJunit4 = "1.5.0"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 junit = "4.13.2"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 kotlinx-datetime = "0.8.0"
-material3 = "1.10.0-alpha05"
+material3 = "1.13.0"
+material-icons = "1.7.3"
 kermit = "2.2.0"
 ktor = "3.6.2"
 koin = "4.2.2"
@@ -28,7 +30,7 @@ lifecycle-viewmodel-nav3 = "2.11.0"
 datastore = "1.3.0"
 room = "2.8.5"
 sqlite = "2.7.1"
-ksp = "2.3.14"
+ksp = "2.3.15"
 turbine = "1.2.1"
 kotlincrypto-sha2 = "0.8.0"
 kover = "0.9.11"
@@ -60,6 +62,7 @@ androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "material-icons" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }

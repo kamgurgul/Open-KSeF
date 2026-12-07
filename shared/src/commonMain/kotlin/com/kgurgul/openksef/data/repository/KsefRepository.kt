@@ -74,7 +74,7 @@ class KsefRepository(
 
     suspend fun closeSession(): Result<Unit> = runCatching {
         sessionHolder.onlineSessionReferenceNumber?.let { closeOnlineSessionQuietly(it) }
-        runCatching { api.logoutCurrentSession() }
+        val _ = runCatching { api.logoutCurrentSession() }
         sessionHolder.clear()
         api.clearTokenCache()
     }

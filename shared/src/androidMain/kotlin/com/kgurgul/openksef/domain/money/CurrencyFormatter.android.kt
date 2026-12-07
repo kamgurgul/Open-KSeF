@@ -31,7 +31,7 @@ actual object CurrencyFormatter {
                 }
             } else {
                 NumberFormat.getCurrencyInstance(locale).apply {
-                    runCatching { currency = Currency.getInstance(currencyCode) }
+                    val _ = runCatching { currency = Currency.getInstance(currencyCode) }
                     minimumFractionDigits = 2
                     maximumFractionDigits = 2
                 }

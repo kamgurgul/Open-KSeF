@@ -16,7 +16,6 @@
 
 package com.kgurgul.openksef.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -89,20 +88,22 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             )
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.login_nip_label)) },
                 supportingContent = {
                     Text(text = uiState.nip.ifBlank { unknown }, fontFamily = jetBrainsMonoFamily())
                 },
                 leadingContent = { Icon(Icons.Default.Badge, contentDescription = null) },
-            )
+            ) {
+                Text(stringResource(Res.string.login_nip_label))
+            }
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.login_environment_label)) },
                 supportingContent = { Text(uiState.environment?.name ?: unknown) },
                 leadingContent = { Icon(Icons.Default.Cloud, contentDescription = null) },
-            )
+            ) {
+                Text(stringResource(Res.string.login_environment_label))
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.settings_seller_info)) },
+                onClick = onSellerConfigClick,
                 supportingContent = {
                     Text(stringResource(Res.string.settings_seller_info_description))
                 },
@@ -110,8 +111,9 @@ fun SettingsScreen(
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
-                modifier = Modifier.clickable(onClick = onSellerConfigClick),
-            )
+            ) {
+                Text(stringResource(Res.string.settings_seller_info))
+            }
         }
     }
 }
