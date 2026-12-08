@@ -102,7 +102,8 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.kotlinx.coroutinesSwing)
-            implementation(libs.ksef.fop)
+            implementation(libs.quickjs.kt)
+            implementation(libs.pdfbox)
             implementation(libs.tink)
         }
         iosMain.dependencies {
@@ -110,6 +111,9 @@ kotlin {
         }
     }
 }
+
+// QuickJS (desktop PDF renderer) loads a native library, like the desktop app (see desktopApp).
+tasks.named<Test>("jvmTest") { jvmArgs("--enable-native-access=ALL-UNNAMED") }
 
 kover {
     reports {

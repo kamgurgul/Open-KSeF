@@ -62,6 +62,7 @@
     <string name="action_retry">Ponów</string>
     <string name="pdf_preview_error">Nie udało się wygenerować PDF</string>
     <string name="pdf_saved_success">Faktura PDF zapisana</string>
+    <string name="pdf_save_dialog_title">Zapisz fakturę PDF</string>
 
     <!-- Send invoice -->
     <string name="send_invoice_title">Wyślij fakturę</string>

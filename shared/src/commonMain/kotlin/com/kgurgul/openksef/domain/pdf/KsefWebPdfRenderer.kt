@@ -24,11 +24,11 @@ import openksef.shared.generated.resources.Res
 
 /**
  * Renders a KSeF invoice into PDF bytes using the official Ministry of Finance visualization
- * library ([CIRFMF/ksef-pdf-generator]) executed inside a headless web view.
+ * library ([CIRFMF/ksef-pdf-generator]). Android and iOS run it inside a headless web view; desktop
+ * runs it in an embedded QuickJS engine.
  *
  * Unlike [InvoicePdfExporter] (which saves/opens the file directly), this returns the raw bytes so
- * the caller can both preview and download them. It is available on Android and iOS; desktop keeps
- * the Apache FOP based [InvoicePdfExporter] and reports [isSupported] as `false` here.
+ * the caller can both preview and download them.
  */
 interface KsefWebPdfRenderer {
 
@@ -46,10 +46,10 @@ expect fun defaultKsefWebPdfRenderer(): KsefWebPdfRenderer
  * Builds the self-contained HTML document that hosts the official JS bundle inside a web view.
  *
  * The bundle exposes the UMD global `window["ksef-fe-invoice-converter"]`. The injected
- * `window.__ksefGenerate(xml, nrKSeF, qrCode)` bridge calls `generateInvoice(...)` and forwards the
- * resulting base64 PDF (or an error) to platform-defined `window.__ksefResult` /
+ * `window.__ksefGenerate(xml, nrKSeF, qrCode)` bridge ([BRIDGE_JS]) calls `generateInvoice(...)`
+ * and forwards the resulting base64 PDF (or an error) to platform-defined `window.__ksefResult` /
  * `window.__ksefError` callbacks. Each platform installs those two callbacks before invoking
- * `__ksefGenerate`.
+ * `__ksefGenerate`. Desktop evaluates [bundleJs] and [BRIDGE_JS] directly instead of the HTML page.
  */
 internal object KsefPdfHtml {
 
@@ -57,12 +57,15 @@ internal object KsefPdfHtml {
 
     private var cached: String? = null
 
+    /** Reads the official JS bundle from the app resources. */
+    suspend fun bundleJs(): String = Res.readBytes(BUNDLE_PATH).decodeToString()
+
     @OptIn(ExperimentalEncodingApi::class)
     suspend fun build(): String {
         cached?.let {
             return it
         }
-        val js = Res.readBytes(BUNDLE_PATH).decodeToString()
+        val js = bundleJs()
         // Guard against an accidental `</script>` inside a JS string literal closing the tag early.
         val safeJs = js.replace("</script", "<\\/script")
         val html = buildString {
@@ -77,7 +80,7 @@ internal object KsefPdfHtml {
         return html
     }
 
-    private const val BRIDGE_JS =
+    const val BRIDGE_JS =
         """
         window.__ksefGenerate = function (xml, nrKSeF, qrCode) {
             try {

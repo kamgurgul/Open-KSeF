@@ -26,9 +26,9 @@ import java.io.ByteArrayOutputStream
 /**
  * Draws an [InvoiceDocument] onto a native Android [PdfDocument] canvas.
  *
- * Apache FOP (used on desktop) cannot run on Android, so the invoice is laid out manually here. The
- * output is a clean, readable A4 invoice rather than a byte-for-byte copy of the official KSeF
- * visualization. Labels are Polish to match the nature of the e-invoice document.
+ * Apache FOP cannot run on Android, so the invoice is laid out manually here. The output is a
+ * clean, readable A4 invoice rather than a byte-for-byte copy of the official KSeF visualization.
+ * Labels are Polish to match the nature of the e-invoice document.
  */
 internal class AndroidInvoicePdfRenderer {
 

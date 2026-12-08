@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 /**
  * Renders a PDF document on screen using the platform-native viewer:
  * - Android rasterizes pages with `PdfRenderer` and shows them in a scrollable list,
- * - iOS embeds a PDFKit `PDFView`.
+ * - iOS embeds a PDFKit `PDFView`,
+ * - desktop rasterizes pages with PDFBox and shows them in a scrollable list.
  */
 @Composable expect fun PdfDocumentView(pdfBytes: ByteArray, modifier: Modifier)

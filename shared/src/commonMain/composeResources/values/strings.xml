@@ -60,6 +60,7 @@
     <string name="action_retry">Retry</string>
     <string name="pdf_preview_error">Could not generate the PDF</string>
     <string name="pdf_saved_success">Invoice PDF saved</string>
+    <string name="pdf_save_dialog_title">Save invoice PDF</string>
 
     <!-- Send invoice -->
     <string name="send_invoice_title">Send invoice</string>

@@ -36,8 +36,7 @@ fun defaultInvoicePdfSharer(): InvoicePdfSharer =
 
 /**
  * Persists [pdfBytes] and offers them to the user for download/sharing (a share sheet on iOS, a
- * viewer/share intent on Android). Implemented on Android and iOS; the desktop stub reports failure
- * because the preview flow is mobile-only.
+ * viewer/share intent on Android, a save dialog on desktop).
  */
 expect suspend fun shareInvoicePdf(
     pdfBytes: ByteArray,

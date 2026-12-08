@@ -26,9 +26,9 @@ enum class InvoiceSchemaType {
 /**
  * A platform-neutral, presentation-oriented view of a KSeF invoice extracted from the raw FA XML.
  *
- * Only the fields required to render a readable invoice PDF are kept here. The desktop renderer
- * ([com.kgurgul.openksef.domain.pdf.InvoicePdfExporter]) feeds the raw XML straight to Apache FOP,
- * while the Android renderer draws this model onto a `PdfDocument` canvas.
+ * Only the fields required to render a readable invoice PDF are kept here. The mobile fallback
+ * exporters ([com.kgurgul.openksef.domain.pdf.InvoicePdfExporter]) draw this model onto a
+ * `PdfDocument` canvas (Android) or render it as HTML (iOS).
  */
 data class InvoiceDocument(
     val schema: InvoiceSchemaType,

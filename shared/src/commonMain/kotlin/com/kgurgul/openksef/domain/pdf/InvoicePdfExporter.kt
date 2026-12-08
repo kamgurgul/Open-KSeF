@@ -20,9 +20,9 @@ package com.kgurgul.openksef.domain.pdf
  * Renders a KSeF invoice into a PDF file.
  *
  * The implementation is platform specific:
- * - desktop uses the `ksef-fop` library (Apache FOP) to reproduce the official KSeF visualization,
  * - Android draws the parsed [InvoiceDocument] onto a native `PdfDocument` canvas,
- * - iOS renders the parsed [InvoiceDocument] as HTML and converts it with `UIPrintPageRenderer`.
+ * - iOS renders the parsed [InvoiceDocument] as HTML and converts it with `UIPrintPageRenderer`,
+ * - desktop does not support it ([isSupported] is `false`); it always uses [KsefWebPdfRenderer].
  */
 interface InvoicePdfExporter {
 
