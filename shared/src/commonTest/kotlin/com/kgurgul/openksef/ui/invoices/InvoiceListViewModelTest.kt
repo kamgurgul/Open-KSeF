@@ -22,7 +22,6 @@ import com.kgurgul.openksef.data.remote.KsefApi
 import com.kgurgul.openksef.data.remote.KsefAuthenticator
 import com.kgurgul.openksef.data.remote.KsefCrypto
 import com.kgurgul.openksef.data.repository.KsefRepository
-import com.kgurgul.openksef.domain.result.CloseSessionInteractor
 import com.kgurgul.openksef.domain.result.GetInvoicesInteractor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -330,7 +329,7 @@ class InvoiceListViewModelTest {
         assertTrue(event is InvoiceListEvent.ShowError)
     }
 
-    /** 401 → Auth plugin refreshes → retries → success, no SessionEnded event. */
+    /** 401 → Auth plugin refreshes → retries → success, without an error. */
     @Test
     fun loadInvoices_on401_withRefreshToken_authPluginRefreshesAndSucceeds() = runTest {
         var invoiceCallCount = 0
@@ -435,8 +434,7 @@ class InvoiceListViewModelTest {
             )
         val dispatchers = TestDispatchersProvider(testDispatcher)
         return InvoiceListViewModel(
-            getInvoicesInteractor = GetInvoicesInteractor(dispatchers, repository),
-            closeSessionInteractor = CloseSessionInteractor(dispatchers, repository),
+            getInvoicesInteractor = GetInvoicesInteractor(dispatchers, repository)
         )
     }
 

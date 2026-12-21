@@ -23,6 +23,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+/*
+ * Every role is set from the slate palette: the Material 3 defaults of the ones left out (dialogs,
+ * menus, the date picker and snackbars use the surface containers and inverse colors) are the
+ * baseline lavender tones. Text and component boundaries meet WCAG AA: at least 4.5:1 for
+ * onSurfaceVariant text and 3:1 for outlines, on the surfaces they are drawn on.
+ */
+
 private val LightColorScheme =
     lightColorScheme(
         primary = Blue600,
@@ -42,8 +49,18 @@ private val LightColorScheme =
         surface = Neutral0,
         onSurface = Neutral900,
         surfaceVariant = Neutral100,
-        onSurfaceVariant = Neutral500,
-        outline = Neutral300,
+        onSurfaceVariant = Neutral550,
+        surfaceDim = Neutral250,
+        surfaceBright = Neutral0,
+        surfaceContainerLowest = Neutral0,
+        surfaceContainerLow = Neutral50,
+        surfaceContainer = Neutral25,
+        surfaceContainerHigh = Neutral100,
+        surfaceContainerHighest = Neutral200,
+        inverseSurface = Neutral800,
+        inverseOnSurface = Neutral100,
+        inversePrimary = Blue300,
+        outline = Neutral450,
         outlineVariant = Neutral200,
         error = ErrorRed,
         onError = Neutral0,
@@ -70,10 +87,20 @@ private val DarkColorScheme =
         onBackground = Neutral100,
         surface = Neutral800,
         onSurface = Neutral100,
-        surfaceVariant = Neutral800,
+        surfaceVariant = Neutral750,
         onSurfaceVariant = Neutral400,
-        outline = Neutral600,
-        outlineVariant = Neutral800,
+        surfaceDim = Neutral900,
+        surfaceBright = Neutral700,
+        surfaceContainerLowest = Neutral950,
+        surfaceContainerLow = Neutral850,
+        surfaceContainer = Neutral800,
+        surfaceContainerHigh = Neutral750,
+        surfaceContainerHighest = Neutral720,
+        inverseSurface = Neutral100,
+        inverseOnSurface = Neutral800,
+        inversePrimary = Blue600,
+        outline = Neutral650,
+        outlineVariant = Neutral720,
         error = Color(0xFFFFB3B5),
         onError = Color(0xFF5C1115),
         errorContainer = Color(0xFF8A2229),

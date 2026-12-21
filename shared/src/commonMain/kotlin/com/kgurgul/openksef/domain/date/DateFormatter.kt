@@ -38,6 +38,13 @@ object DateFormatter {
         year()
     }
 
+    /** `dd.MM`, for dates whose year goes without saying. */
+    private val shortFormat = LocalDate.Format {
+        day()
+        char('.')
+        monthNumber()
+    }
+
     /**
      * Formats an ISO-8601 date (or date-time) string as `dd.MM.yyyy`. Only the date part is used.
      * Returns the original string unchanged when it cannot be parsed.
@@ -46,5 +53,18 @@ object DateFormatter {
         if (isoDate.isBlank()) return isoDate
         val datePart = isoDate.take(10)
         return runCatching { displayFormat.format(LocalDate.parse(datePart)) }.getOrDefault(isoDate)
+    }
+
+    /**
+     * Formats a range of ISO-8601 dates compactly: `21.11 – 21.12` when both dates fall in
+     * [currentYear], with the years (`21.12.2026 – 20.01.2027`) otherwise.
+     */
+    fun formatRange(isoFrom: String, isoTo: String, currentYear: Int): String {
+        val from = runCatching { LocalDate.parse(isoFrom.take(10)) }.getOrNull()
+        val to = runCatching { LocalDate.parse(isoTo.take(10)) }.getOrNull()
+        if (from == null || to == null) return "${format(isoFrom)} – ${format(isoTo)}"
+        val rangeFormat =
+            if (from.year == currentYear && to.year == currentYear) shortFormat else displayFormat
+        return "${rangeFormat.format(from)} – ${rangeFormat.format(to)}"
     }
 }

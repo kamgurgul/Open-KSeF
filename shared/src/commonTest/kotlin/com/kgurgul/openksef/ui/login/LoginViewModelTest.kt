@@ -36,6 +36,7 @@ import com.kgurgul.openksef.domain.result.InitSessionInteractor
 import com.kgurgul.openksef.domain.result.IsBiometricAvailableInteractor
 import com.kgurgul.openksef.domain.result.PersistCredentialsInteractor
 import com.kgurgul.openksef.domain.result.SetEnvironmentInteractor
+import com.kgurgul.openksef.ui.navigation.LoginKey
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -509,7 +510,7 @@ class LoginViewModelTest {
                 result = biometricResult,
             )
         return LoginViewModel(
-            autoLogin = autoLogin,
+            key = LoginKey(autoLogin = autoLogin),
             initSessionInteractor = InitSessionInteractor(dispatchers, repository),
             setEnvironmentInteractor = SetEnvironmentInteractor(dispatchers, repository),
             getSavedCredentialsInteractor = GetSavedCredentialsInteractor(dispatchers, tokenStore),

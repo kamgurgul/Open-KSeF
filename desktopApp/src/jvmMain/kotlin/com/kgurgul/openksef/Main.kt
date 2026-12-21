@@ -23,12 +23,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.kgurgul.openksef.di.appModule
+import com.kgurgul.openksef.di.initKoin
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Image
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
 
 /** Set by the Compose Gradle plugin when it launches the app to build the AOT cache. */
 private val isAotTrainingRun = System.getProperty("compose.aot.training-run") == "true"
@@ -40,9 +38,7 @@ fun main() {
     System.setProperty("skiko.rendering.macos.metalSynchronousLiveResize", "true")
     System.setProperty("skiko.rendering.windows.direct3DSynchronousLiveResize", "true")
 
-    if (GlobalContext.getOrNull() == null) {
-        startKoin { modules(appModule) }
-    }
+    initKoin()
 
     application {
         val icon = remember { loadAppIcon() }

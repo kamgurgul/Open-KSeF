@@ -89,6 +89,13 @@
     <string name="send_invoice_total_net">Net:</string>
     <string name="send_invoice_total_vat">VAT:</string>
     <string name="send_invoice_total_gross">Gross:</string>
+    <string name="send_invoice_number_suggested">Next number after this month's invoices in KSeF</string>
+    <string name="send_invoice_number_suggested_unchecked">Couldn't check the invoices in KSeF, make sure the number is free</string>
+    <string name="send_invoice_confirm_title">Send the invoice to KSeF?</string>
+    <string name="send_invoice_confirm_message">Check the details. A sent invoice can't be changed or deleted, only corrected with a corrective invoice.</string>
+    <string name="send_invoice_confirm_production">Production environment: the invoice will be legally issued.</string>
+    <string name="send_invoice_confirm_issue_date">Issue date</string>
+    <string name="send_invoice_confirm_due_date">Due date</string>
     <string name="send_invoice_send">Send to KSeF</string>
     <string name="send_invoice_template">Template</string>
     <string name="send_invoice_template_none">No templates saved</string>
@@ -124,8 +131,9 @@
     <string name="vat_rate_oo">Domestic reverse charge</string>
 
     <!-- Invoice card -->
-    <string name="invoice_card_seller">Seller: %1$s</string>
-    <string name="invoice_card_buyer">Buyer: %1$s</string>
+    <string name="invoice_card_seller">Seller</string>
+    <string name="invoice_card_buyer">Buyer</string>
+    <string name="invoice_card_ksef_number">KSeF no.</string>
     <string name="invoice_card_net">Net</string>
     <string name="invoice_card_vat">VAT</string>
     <string name="invoice_card_gross">Gross</string>

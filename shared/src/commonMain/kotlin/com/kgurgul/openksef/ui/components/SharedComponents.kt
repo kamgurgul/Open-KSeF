@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +51,7 @@ import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.amount_with_currency
 import openksef.shared.generated.resources.invoice_card_buyer
 import openksef.shared.generated.resources.invoice_card_gross
+import openksef.shared.generated.resources.invoice_card_ksef_number
 import openksef.shared.generated.resources.invoice_card_net
 import openksef.shared.generated.resources.invoice_card_seller
 import openksef.shared.generated.resources.invoice_card_vat
@@ -86,6 +88,9 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** Inner padding of [InvoiceCard]; content placed above a list of cards lines up with it. */
+val InvoiceCardContentPadding = 16.dp
+
 @Composable
 fun InvoiceCard(invoice: InvoiceSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
@@ -94,7 +99,7 @@ fun InvoiceCard(invoice: InvoiceSummary, onClick: () -> Unit, modifier: Modifier
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(InvoiceCardContentPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -118,28 +123,6 @@ fun InvoiceCard(invoice: InvoiceSummary, onClick: () -> Unit, modifier: Modifier
                             )
                         }
                     }
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.invoice_card_seller,
-                                invoice.sellerName.ifBlank { invoice.sellerNip },
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.invoice_card_buyer,
-                                invoice.buyerName.ifBlank { invoice.buyerNip },
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -150,6 +133,28 @@ fun InvoiceCard(invoice: InvoiceSummary, onClick: () -> Unit, modifier: Modifier
                             fontFamily = jetBrainsMonoFamily()
                         ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Shown unless it already stands in for a missing invoice number above.
+            if (invoice.invoiceNumber.isNotBlank() && invoice.ksefReferenceNumber.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                KsefNumberLine(invoice.ksefReferenceNumber)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                PartyColumn(
+                    label = stringResource(Res.string.invoice_card_seller),
+                    name = invoice.sellerName,
+                    taxId = invoice.sellerNip,
+                    modifier = Modifier.weight(1f),
+                )
+                PartyColumn(
+                    label = stringResource(Res.string.invoice_card_buyer),
+                    name = invoice.buyerName,
+                    taxId = invoice.buyerNip,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -180,6 +185,55 @@ fun InvoiceCard(invoice: InvoiceSummary, onClick: () -> Unit, modifier: Modifier
                     emphasized = true,
                 )
             }
+        }
+    }
+}
+
+/** The KSeF number in full: in the card's width it fits on one line. */
+@Composable
+private fun KsefNumberLine(ksefNumber: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(Res.string.invoice_card_ksef_number),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = ksefNumber,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = jetBrainsMonoFamily()),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A party of the invoice: the role, the name in the content color, then the tax ID. */
+@Composable
+private fun PartyColumn(label: String, name: String, taxId: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = name.ifBlank { taxId },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (name.isNotBlank() && taxId.isNotBlank()) {
+            Text(
+                text = taxId,
+                style =
+                    MaterialTheme.typography.labelSmall.copy(fontFamily = jetBrainsMonoFamily()),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -292,5 +346,56 @@ private fun String.toInitials(): String {
         words.isEmpty() -> "?"
         words.size == 1 -> words[0].take(2).uppercase()
         else -> (words[0].take(1) + words[1].take(1)).uppercase()
+    }
+}
+
+/**
+ * The main action of a screen, kept at the bottom while the content scrolls. Use it as the
+ * `bottomBar` of a `Scaffold`: its surface runs under the system navigation bar (and the home
+ * indicator on iOS), edge to edge, while the button stays clear of it and of display cutouts at the
+ * sides.
+ */
+@Composable
+fun BottomActionBar(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Button(
+            onClick = onClick,
+            enabled = enabled && !loading,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    )
+                    .padding(16.dp)
+                    .height(52.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(text = text)
+            }
+        }
     }
 }

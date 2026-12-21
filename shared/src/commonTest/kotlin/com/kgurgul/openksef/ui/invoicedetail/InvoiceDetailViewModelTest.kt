@@ -30,6 +30,7 @@ import com.kgurgul.openksef.domain.pdf.KsefWebPdfRenderer
 import com.kgurgul.openksef.domain.pdf.PdfExportResult
 import com.kgurgul.openksef.domain.result.GetInvoiceInteractor
 import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
+import com.kgurgul.openksef.ui.navigation.InvoiceDetailKey
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -390,7 +391,7 @@ class InvoiceDetailViewModelTest {
             KsefRepository(api, sessionHolder, crypto, KsefAuthenticator(client, crypto))
         val dispatchers = TestDispatchersProvider(testDispatcher)
         return InvoiceDetailViewModel(
-            ksefReferenceNumber = ksefRef,
+            key = InvoiceDetailKey(ksefRef),
             getInvoiceInteractor = GetInvoiceInteractor(dispatchers, repository),
             getSessionEnvironmentInteractor =
                 GetSessionEnvironmentInteractor(dispatchers, sessionHolder),

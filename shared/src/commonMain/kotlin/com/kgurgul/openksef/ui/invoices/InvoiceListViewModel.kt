@@ -24,7 +24,6 @@ import com.kgurgul.openksef.data.repository.KsefRepository
 import com.kgurgul.openksef.domain.invoke
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.domain.model.InvoiceSummary
-import com.kgurgul.openksef.domain.result.CloseSessionInteractor
 import com.kgurgul.openksef.domain.result.GetInvoicesInteractor
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -74,14 +73,9 @@ data class InvoiceListUiState(
 
 sealed interface InvoiceListEvent {
     data class ShowError(val message: UiText) : InvoiceListEvent
-
-    data object SessionEnded : InvoiceListEvent
 }
 
-class InvoiceListViewModel(
-    private val getInvoicesInteractor: GetInvoicesInteractor,
-    private val closeSessionInteractor: CloseSessionInteractor,
-) : ViewModel() {
+class InvoiceListViewModel(private val getInvoicesInteractor: GetInvoicesInteractor) : ViewModel() {
 
     private val _uiState = MutableStateFlow(initialState())
     private val _searchQuery = MutableStateFlow("")
@@ -176,13 +170,6 @@ class InvoiceListViewModel(
 
     fun onSearchQueryChanged(query: String) {
         _searchQuery.value = query
-    }
-
-    fun onLogoutClicked() {
-        viewModelScope.launch {
-            closeSessionInteractor()
-            eventChannel.send(InvoiceListEvent.SessionEnded)
-        }
     }
 
     private fun load() {

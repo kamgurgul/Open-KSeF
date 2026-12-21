@@ -17,26 +17,34 @@
 package com.kgurgul.openksef.ui.invoices
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DateRange
@@ -45,27 +53,27 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -78,6 +86,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,17 +99,20 @@ import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.domain.date.DateFormatter
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.ui.components.InvoiceCard
+import com.kgurgul.openksef.ui.components.InvoiceCardContentPadding
+import com.kgurgul.openksef.ui.components.appTopAppBarColors
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_cancel
 import openksef.shared.generated.resources.action_clear_filter
 import openksef.shared.generated.resources.action_collapse_filters
 import openksef.shared.generated.resources.action_expand_filters
-import openksef.shared.generated.resources.action_logout
 import openksef.shared.generated.resources.action_ok
 import openksef.shared.generated.resources.action_refresh
 import openksef.shared.generated.resources.action_send_invoice
@@ -124,7 +137,6 @@ fun InvoiceListScreen(
     onInvoiceClick: (String) -> Unit,
     onSendInvoiceClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onLoggedOut: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -133,7 +145,6 @@ fun InvoiceListScreen(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is InvoiceListEvent.ShowError -> pendingError = event.message
-            InvoiceListEvent.SessionEnded -> onLoggedOut()
         }
     }
     val errorMessage = pendingError?.asString()
@@ -150,7 +161,6 @@ fun InvoiceListScreen(
         onSendInvoiceClick = onSendInvoiceClick,
         onSettingsClick = onSettingsClick,
         onRefreshClick = viewModel::onRefreshClicked,
-        onLogoutClick = viewModel::onLogoutClicked,
         onSubjectTypeChanged = viewModel::onSubjectTypeChanged,
         onDateFromChanged = viewModel::onDateFromChanged,
         onDateToChanged = viewModel::onDateToChanged,
@@ -168,7 +178,6 @@ fun InvoiceListScreen(
     onSendInvoiceClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onRefreshClick: () -> Unit,
-    onLogoutClick: () -> Unit,
     onSubjectTypeChanged: (InvoiceSubjectType) -> Unit,
     onDateFromChanged: (String) -> Unit,
     onDateToChanged: (String) -> Unit,
@@ -191,7 +200,8 @@ fun InvoiceListScreen(
         remember(displayedCount, canLoadMore) {
             derivedStateOf {
                 val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                canLoadMore && lastVisibleItem >= displayedCount - LOAD_MORE_THRESHOLD
+                canLoadMore &&
+                    lastVisibleItem >= displayedCount + LIST_HEADER_ITEMS - LOAD_MORE_THRESHOLD
             }
         }
 
@@ -255,36 +265,22 @@ fun InvoiceListScreen(
         }
     }
 
+    // The list scrolls under the header, which then shows where it ends.
+    val isListScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.invoices_title)) },
-                actions = {
-                    IconButton(onClick = onRefreshClick) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = stringResource(Res.string.action_refresh),
-                        )
-                    }
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = stringResource(Res.string.action_settings),
-                        )
-                    }
-                    IconButton(onClick = onLogoutClick) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = stringResource(Res.string.action_logout),
-                        )
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+            InvoiceListHeader(
+                uiState = uiState,
+                isListScrolled = isListScrolled,
+                filtersExpanded = filtersExpanded,
+                onFiltersExpandedChange = { filtersExpanded = it },
+                onRefreshClick = onRefreshClick,
+                onSettingsClick = onSettingsClick,
+                onSubjectTypeChanged = onSubjectTypeChanged,
+                onDateFromClick = { showDateFromPicker = true },
+                onDateToClick = { showDateToPicker = true },
+                onSearchQueryChanged = onSearchQueryChanged,
             )
         },
         floatingActionButton = {
@@ -306,160 +302,6 @@ fun InvoiceListScreen(
                         end = padding.calculateEndPadding(LocalLayoutDirection.current),
                     )
         ) {
-            val selectedTabIndex = if (uiState.subjectType == InvoiceSubjectType.ISSUED) 0 else 1
-            PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { onSubjectTypeChanged(InvoiceSubjectType.ISSUED) },
-                    text = { Text(stringResource(Res.string.invoices_tab_issued)) },
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { onSubjectTypeChanged(InvoiceSubjectType.RECEIVED) },
-                    text = { Text(stringResource(Res.string.invoices_tab_received)) },
-                )
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth().clickable {
-                                filtersExpanded = !filtersExpanded
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Default.DateRange,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(Res.string.invoices_date_range),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (!filtersExpanded) {
-                                Text(
-                                    text =
-                                        "${DateFormatter.format(uiState.dateFrom)} — " +
-                                            DateFormatter.format(uiState.dateTo),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                        if (uiState.invoices.isNotEmpty() || !uiState.isLoading) {
-                            val countText =
-                                if (uiState.hasMore) {
-                                    "${uiState.totalCount}+"
-                                } else {
-                                    uiState.totalCount.toString()
-                                }
-                            Text(
-                                text =
-                                    pluralStringResource(
-                                        Res.plurals.invoices_count,
-                                        uiState.totalCount,
-                                        countText,
-                                    ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                        }
-                        Icon(
-                            imageVector =
-                                if (filtersExpanded) {
-                                    Icons.Default.KeyboardArrowUp
-                                } else {
-                                    Icons.Default.KeyboardArrowDown
-                                },
-                            contentDescription =
-                                stringResource(
-                                    if (filtersExpanded) {
-                                        Res.string.action_collapse_filters
-                                    } else {
-                                        Res.string.action_expand_filters
-                                    }
-                                ),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    AnimatedVisibility(visible = filtersExpanded) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                OutlinedButton(
-                                    onClick = { showDateFromPicker = true },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        DateFormatter.format(uiState.dateFrom),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(" — ", modifier = Modifier.padding(horizontal = 4.dp))
-                                OutlinedButton(
-                                    onClick = { showDateToPicker = true },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        DateFormatter.format(uiState.dateTo),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = uiState.searchQuery,
-                                onValueChange = onSearchQueryChanged,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = {
-                                    Text(stringResource(Res.string.invoices_filter_placeholder))
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Search, contentDescription = null)
-                                },
-                                trailingIcon = {
-                                    if (uiState.searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { onSearchQueryChanged("") }) {
-                                            Icon(
-                                                Icons.Default.Clear,
-                                                contentDescription =
-                                                    stringResource(Res.string.action_clear_filter),
-                                            )
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                            )
-                        }
-                    }
-                }
-            }
-
             if (uiState.isLoading && uiState.invoices.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -506,13 +348,32 @@ fun InvoiceListScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding =
                             PaddingValues(
-                                start = 16.dp,
-                                top = 16.dp,
-                                end = 16.dp,
+                                start = ListHorizontalPadding,
+                                top = 12.dp,
+                                end = ListHorizontalPadding,
                                 bottom = padding.calculateBottomPadding() + 88.dp,
                             ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        item(key = "count") {
+                            val countText =
+                                if (uiState.hasMore) {
+                                    "${uiState.totalCount}+"
+                                } else {
+                                    uiState.totalCount.toString()
+                                }
+                            Text(
+                                text =
+                                    pluralStringResource(
+                                        Res.plurals.invoices_count,
+                                        uiState.totalCount,
+                                        countText,
+                                    ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = InvoiceCardContentPadding),
+                            )
+                        }
                         items(
                             items = uiState.displayedInvoices,
                             key = { it.ksefReferenceNumber },
@@ -552,6 +413,267 @@ fun InvoiceListScreen(
         }
     }
 }
+
+/**
+ * The top bar, the tabs and the date filter as one block on the surface, the status bar included.
+ * While the list is scrolled under it, the header takes the container color and shows its bottom
+ * edge, so the invoices pass under a clean edge instead of being cut off mid-screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvoiceListHeader(
+    uiState: InvoiceListUiState,
+    isListScrolled: Boolean,
+    filtersExpanded: Boolean,
+    onFiltersExpandedChange: (Boolean) -> Unit,
+    onRefreshClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onSubjectTypeChanged: (InvoiceSubjectType) -> Unit,
+    onDateFromClick: () -> Unit,
+    onDateToClick: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+) {
+    val containerColor by
+        animateColorAsState(
+            targetValue =
+                if (isListScrolled) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+            label = "headerContainerColor",
+        )
+    val edgeAlpha by
+        animateFloatAsState(targetValue = if (isListScrolled) 1f else 0f, label = "headerEdge")
+
+    Surface(color = containerColor) {
+        Column {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.invoices_title)) },
+                actions = {
+                    IconButton(onClick = onRefreshClick) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(Res.string.action_refresh),
+                        )
+                    }
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = stringResource(Res.string.action_settings),
+                        )
+                    }
+                },
+                // The header surface draws the background, so the bar's color animates with it.
+                colors =
+                    appTopAppBarColors()
+                        .copy(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent,
+                        ),
+            )
+            Column(
+                modifier =
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                    )
+            ) {
+                InvoiceFilterBar(
+                    subjectType = uiState.subjectType,
+                    dateFrom = uiState.dateFrom,
+                    dateTo = uiState.dateTo,
+                    datesExpanded = filtersExpanded,
+                    onSubjectTypeChanged = onSubjectTypeChanged,
+                    onDatesExpandedChange = onFiltersExpandedChange,
+                )
+                AnimatedVisibility(visible = filtersExpanded) {
+                    DateFilterFields(
+                        uiState = uiState,
+                        onDateFromClick = onDateFromClick,
+                        onDateToClick = onDateToClick,
+                        onSearchQueryChanged = onSearchQueryChanged,
+                    )
+                }
+            }
+            HorizontalDivider(
+                modifier = Modifier.alpha(edgeAlpha),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
+    }
+}
+
+/** Which invoices the list shows, in the order of the segmented button. */
+private val SUBJECT_TYPES =
+    listOf(
+        InvoiceSubjectType.ISSUED to Res.string.invoices_tab_issued,
+        InvoiceSubjectType.RECEIVED to Res.string.invoices_tab_received,
+    )
+
+/**
+ * The invoice choice, a segmented button with its selected side filled and checked, and the date
+ * range, which expands to the date pickers and the search. They share one line when they fit and
+ * wrap otherwise, e.g. with a larger font; every line is centered.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InvoiceFilterBar(
+    subjectType: InvoiceSubjectType,
+    dateFrom: String,
+    dateTo: String,
+    datesExpanded: Boolean,
+    onSubjectTypeChanged: (InvoiceSubjectType) -> Unit,
+    onDatesExpandedChange: (Boolean) -> Unit,
+) {
+    FlowRow(
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(horizontal = ListHorizontalPadding)
+                .padding(top = 4.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        SingleChoiceSegmentedButtonRow {
+            SUBJECT_TYPES.forEachIndexed { index, (type, label) ->
+                SegmentedButton(
+                    selected = subjectType == type,
+                    onClick = { onSubjectTypeChanged(type) },
+                    shape =
+                        SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = SUBJECT_TYPES.size,
+                        ),
+                    colors =
+                        SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                ) {
+                    Text(stringResource(label), maxLines = 1)
+                }
+            }
+        }
+        val currentYear = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).year }
+        OutlinedButton(
+            onClick = { onDatesExpandedChange(!datesExpanded) },
+            contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Icon(
+                Icons.Default.DateRange,
+                contentDescription = stringResource(Res.string.invoices_date_range),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = DateFormatter.formatRange(dateFrom, dateTo, currentYear),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector =
+                    if (datesExpanded) {
+                        Icons.Default.KeyboardArrowUp
+                    } else {
+                        Icons.Default.KeyboardArrowDown
+                    },
+                contentDescription =
+                    stringResource(
+                        if (datesExpanded) {
+                            Res.string.action_collapse_filters
+                        } else {
+                            Res.string.action_expand_filters
+                        }
+                    ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** The date pickers and the search through the loaded invoices, under the invoice choice. */
+@Composable
+private fun DateFilterFields(
+    uiState: InvoiceListUiState,
+    onDateFromClick: () -> Unit,
+    onDateToClick: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(start = ListHorizontalPadding, end = ListHorizontalPadding, bottom = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = onDateFromClick,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Text(
+                    DateFormatter.format(uiState.dateFrom),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(" — ", modifier = Modifier.padding(horizontal = 4.dp))
+            OutlinedButton(
+                onClick = onDateToClick,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Text(
+                    DateFormatter.format(uiState.dateTo),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = uiState.searchQuery,
+            onValueChange = onSearchQueryChanged,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(stringResource(Res.string.invoices_filter_placeholder))
+            },
+            leadingIcon = {
+                Icon(Icons.Default.Search, contentDescription = null)
+            },
+            trailingIcon = {
+                if (uiState.searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { onSearchQueryChanged("") }) {
+                        Icon(
+                            Icons.Default.Clear,
+                            contentDescription = stringResource(Res.string.action_clear_filter),
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+        )
+    }
+}
+
+/** Space between the screen edges and the invoice cards. */
+private val ListHorizontalPadding = 16.dp
+
+/** Items the list shows above the invoices: the invoice count. */
+private const val LIST_HEADER_ITEMS = 1
 
 /** The next page is requested when this many items (or fewer) remain below the viewport. */
 private const val LOAD_MORE_THRESHOLD = 10

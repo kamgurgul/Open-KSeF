@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Splash window background (light theme). -->
-    <color name="splash_background">#FFFFFFFF</color>
+    <!-- Splash window background (light theme), the app background so the first screen follows
+         without a flash. -->
+    <color name="splash_background">#FFF6F8FB</color>
 </resources>

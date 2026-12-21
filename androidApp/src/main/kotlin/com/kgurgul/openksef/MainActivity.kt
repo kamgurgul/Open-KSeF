@@ -23,22 +23,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.kgurgul.openksef.data.di.androidModule
-import com.kgurgul.openksef.di.appModule
-import org.koin.android.ext.koin.androidContext
-import org.koin.core.context.startKoin
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        startKoin {
-            androidContext(applicationContext)
-            modules(appModule, androidModule)
-        }
-
+        // Koin is started by OpenKsefApplication: this runs again whenever the activity is
+        // recreated.
         setContent { App() }
     }
 }

@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kgurgul.openksef.domain.observable.SessionExpiredObservable
 import com.kgurgul.openksef.domain.observe
+import com.kgurgul.openksef.domain.result.IsSessionActiveInteractor
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
@@ -36,7 +37,10 @@ sealed interface MainEvent {
  * [SessionExpiredObservable] and emits a [MainEvent.SessionExpired] event through a buffered
  * channel so the navigation host can react via `ObserveAsEvents` without missing the signal.
  */
-class MainViewModel(sessionExpiredObservable: SessionExpiredObservable) : ViewModel() {
+class MainViewModel(
+    sessionExpiredObservable: SessionExpiredObservable,
+    private val isSessionActiveInteractor: IsSessionActiveInteractor,
+) : ViewModel() {
 
     private val eventChannel = Channel<MainEvent>(Channel.BUFFERED)
     val events: Flow<MainEvent> = eventChannel.receiveAsFlow()
@@ -47,4 +51,11 @@ class MainViewModel(sessionExpiredObservable: SessionExpiredObservable) : ViewMo
             .onEach { eventChannel.send(MainEvent.SessionExpired) }
             .launchIn(viewModelScope)
     }
+
+    /**
+     * Whether the screens behind the login can be shown. A back stack restored after process death
+     * outlives the in-memory session, and the API client would then sign in on its own, past the
+     * login screen and its biometric check, against the default environment.
+     */
+    fun isSessionActive(): Boolean = isSessionActiveInteractor()
 }

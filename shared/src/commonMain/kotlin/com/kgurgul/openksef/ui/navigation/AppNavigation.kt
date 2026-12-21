@@ -27,15 +27,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.savedstate.serialization.SavedStateConfiguration
 import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.ui.invoicedetail.InvoiceDetailScreen
 import com.kgurgul.openksef.ui.invoicedetail.InvoiceDetailViewModel
@@ -51,32 +53,77 @@ import com.kgurgul.openksef.ui.settings.SellerConfigScreen
 import com.kgurgul.openksef.ui.settings.SellerConfigViewModel
 import com.kgurgul.openksef.ui.settings.SettingsScreen
 import com.kgurgul.openksef.ui.settings.SettingsViewModel
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 // Navigation keys
 /**
+ * Every destination of the app. Being sealed, the keys are all registered for saving the back stack
+ * at once, see [navKeySerializersModule].
+ */
+@Serializable sealed interface AppNavKey : NavKey
+
+/**
  * [autoLogin] is true only for the app-start entry, so remembered credentials sign in automatically
  * once — logout and session-expiry redirects show the form instead.
  */
-@Serializable data class LoginKey(val autoLogin: Boolean = false) : NavKey
+@Serializable data class LoginKey(val autoLogin: Boolean = false) : AppNavKey
 
-@Serializable data object InvoiceListKey : NavKey
+@Serializable data object InvoiceListKey : AppNavKey
 
-@Serializable data class InvoiceDetailKey(val ksefRef: String) : NavKey
+@Serializable data class InvoiceDetailKey(val ksefRef: String) : AppNavKey
 
-@Serializable data object SendInvoiceKey : NavKey
+@Serializable data object SendInvoiceKey : AppNavKey
 
-@Serializable data object SettingsKey : NavKey
+@Serializable data object SettingsKey : AppNavKey
 
-@Serializable data object SellerConfigKey : NavKey
+@Serializable data object SellerConfigKey : AppNavKey
+
+/**
+ * Serializers of the keys. Outside Android, `rememberNavBackStack` can save only the [NavKey]
+ * subtypes registered for polymorphic serialization.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+internal val navKeySerializersModule = SerializersModule {
+    polymorphic(NavKey::class) { subclassesOfSealed(AppNavKey.serializer()) }
+}
+
+internal val navKeySavedStateConfiguration = SavedStateConfiguration {
+    serializersModule = navKeySerializersModule
+}
+
+/**
+ * Starts the back stack over at the login screen when no session is active. Every screen past the
+ * login needs the session, which lives in memory only: after process death the restored screens
+ * would otherwise call KSeF without it.
+ */
+internal fun MutableList<NavKey>.restartAtLoginWithoutSession(isSessionActive: Boolean) {
+    if (isSessionActive || lastOrNull() is LoginKey) return
+    clear()
+    add(LoginKey(autoLogin = true))
+}
+
+/**
+ * The back stack, saved across configuration changes (e.g. a theme change recreates the Android
+ * activity) and process death, as in the Navigation 3 recipes.
+ */
+@Composable
+private fun rememberAppBackStack(isSessionActive: () -> Boolean): NavBackStack<NavKey> {
+    val backStack = rememberNavBackStack(navKeySavedStateConfiguration, LoginKey(autoLogin = true))
+    // Checked before the first screen composes, so a restored screen never loads without a session.
+    return remember(backStack) {
+        backStack.apply { restartAtLoginWithoutSession(isSessionActive()) }
+    }
+}
 
 @Composable
 fun AppNavigation() {
-    val backStack = remember { mutableStateListOf<Any>(LoginKey(autoLogin = true)) }
-
     val mainViewModel = koinViewModel<MainViewModel>()
+    val backStack = rememberAppBackStack(mainViewModel::isSessionActive)
 
     ObserveAsEvents(mainViewModel.events) { event ->
         when (event) {
@@ -99,8 +146,7 @@ fun AppNavigation() {
             entryProvider =
                 entryProvider {
                     entry<LoginKey> { key ->
-                        val viewModel =
-                            koinViewModel<LoginViewModel> { parametersOf(key.autoLogin) }
+                        val viewModel = koinViewModel<LoginViewModel> { parametersOf(key) }
                         LoginScreen(
                             viewModel = viewModel,
                             onLoginSuccess = {
@@ -119,18 +165,12 @@ fun AppNavigation() {
                             },
                             onSendInvoiceClick = { backStack.add(SendInvoiceKey) },
                             onSettingsClick = { backStack.add(SettingsKey) },
-                            onLoggedOut = {
-                                backStack.clear()
-                                backStack.add(LoginKey())
-                            },
                         )
                     }
 
                     entry<InvoiceDetailKey> { key ->
-                        val viewModel =
-                            koinViewModel<InvoiceDetailViewModel>(key = key.ksefRef) {
-                                parametersOf(key.ksefRef)
-                            }
+                        // The ViewModel store decorator scopes the ViewModel to this entry.
+                        val viewModel = koinViewModel<InvoiceDetailViewModel> { parametersOf(key) }
                         InvoiceDetailScreen(
                             viewModel = viewModel,
                             onNavigateBack = { backStack.removeLastOrNull() },
@@ -151,6 +191,10 @@ fun AppNavigation() {
                             viewModel = viewModel,
                             onNavigateBack = { backStack.removeLastOrNull() },
                             onSellerConfigClick = { backStack.add(SellerConfigKey) },
+                            onLoggedOut = {
+                                backStack.clear()
+                                backStack.add(LoginKey())
+                            },
                         )
                     }
 

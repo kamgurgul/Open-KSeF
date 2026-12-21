@@ -28,6 +28,7 @@ import com.kgurgul.openksef.domain.pdf.KsefWebPdfRenderer
 import com.kgurgul.openksef.domain.pdf.PdfExportResult
 import com.kgurgul.openksef.domain.result.GetInvoiceInteractor
 import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
+import com.kgurgul.openksef.ui.navigation.InvoiceDetailKey
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -99,13 +100,15 @@ sealed interface InvoiceDetailEvent {
 }
 
 class InvoiceDetailViewModel(
-    private val ksefReferenceNumber: String,
+    key: InvoiceDetailKey,
     private val getInvoiceInteractor: GetInvoiceInteractor,
     private val getSessionEnvironmentInteractor: GetSessionEnvironmentInteractor,
     private val pdfExporter: InvoicePdfExporter,
     private val webPdfRenderer: KsefWebPdfRenderer,
     private val pdfSharer: InvoicePdfSharer,
 ) : ViewModel() {
+
+    private val ksefReferenceNumber = key.ksefRef
 
     private val eventChannel = Channel<InvoiceDetailEvent>(Channel.BUFFERED)
     val events: Flow<InvoiceDetailEvent> = eventChannel.receiveAsFlow()

@@ -91,6 +91,13 @@
     <string name="send_invoice_total_net">Netto:</string>
     <string name="send_invoice_total_vat">VAT:</string>
     <string name="send_invoice_total_gross">Brutto:</string>
+    <string name="send_invoice_number_suggested">Kolejny numer po fakturach z tego miesiąca w KSeF</string>
+    <string name="send_invoice_number_suggested_unchecked">Nie udało się sprawdzić faktur w KSeF, upewnij się, że numer jest wolny</string>
+    <string name="send_invoice_confirm_title">Wysłać fakturę do KSeF?</string>
+    <string name="send_invoice_confirm_message">Sprawdź dane. Wysłanej faktury nie można zmienić ani usunąć, można ją tylko skorygować fakturą korygującą.</string>
+    <string name="send_invoice_confirm_production">Środowisko produkcyjne: faktura zostanie wystawiona w obrocie prawnym.</string>
+    <string name="send_invoice_confirm_issue_date">Data wystawienia</string>
+    <string name="send_invoice_confirm_due_date">Termin płatności</string>
     <string name="send_invoice_send">Wyślij do KSeF</string>
     <string name="send_invoice_template">Szablon</string>
     <string name="send_invoice_template_none">Brak zapisanych szablonów</string>
@@ -126,8 +133,9 @@
     <string name="vat_rate_oo">Odwrotne obciążenie (krajowe)</string>
 
     <!-- Invoice card -->
-    <string name="invoice_card_seller">Sprzedawca: %1$s</string>
-    <string name="invoice_card_buyer">Nabywca: %1$s</string>
+    <string name="invoice_card_seller">Sprzedawca</string>
+    <string name="invoice_card_buyer">Nabywca</string>
+    <string name="invoice_card_ksef_number">Nr KSeF</string>
     <string name="invoice_card_net">Netto</string>
     <string name="invoice_card_vat">VAT</string>
     <string name="invoice_card_gross">Brutto</string>

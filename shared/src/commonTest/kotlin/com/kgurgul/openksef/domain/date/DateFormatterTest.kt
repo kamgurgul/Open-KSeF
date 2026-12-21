@@ -45,4 +45,32 @@ class DateFormatterTest {
     fun format_unparseableString_returnsUnchanged() {
         assertEquals("not a date", DateFormatter.format("not a date"))
     }
+
+    @Test
+    fun formatRange_withinTheCurrentYear_leavesTheYearsOut() {
+        assertEquals(
+            "21.11 – 21.12",
+            DateFormatter.formatRange("2026-11-21", "2026-12-21", currentYear = 2026),
+        )
+    }
+
+    @Test
+    fun formatRange_reachingIntoAnotherYear_showsTheYears() {
+        assertEquals(
+            "21.12.2026 – 20.01.2027",
+            DateFormatter.formatRange("2026-12-21", "2027-01-20", currentYear = 2027),
+        )
+        assertEquals(
+            "01.03.2025 – 31.03.2025",
+            DateFormatter.formatRange("2025-03-01", "2025-03-31", currentYear = 2026),
+        )
+    }
+
+    @Test
+    fun formatRange_unparseableDate_showsItAsItIs() {
+        assertEquals(
+            "?? – 21.12.2026",
+            DateFormatter.formatRange("??", "2026-12-21", currentYear = 2026),
+        )
+    }
 }

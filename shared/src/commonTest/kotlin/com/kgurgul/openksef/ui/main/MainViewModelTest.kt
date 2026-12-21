@@ -18,10 +18,14 @@ package com.kgurgul.openksef.ui.main
 
 import com.kgurgul.openksef.common.TestDispatchersProvider
 import com.kgurgul.openksef.data.SessionEventBus
+import com.kgurgul.openksef.data.SessionHolder
 import com.kgurgul.openksef.domain.observable.SessionExpiredObservable
+import com.kgurgul.openksef.domain.result.IsSessionActiveInteractor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -60,11 +64,30 @@ class MainViewModelTest {
         assertEquals(MainEvent.SessionExpired, event)
     }
 
-    private fun createViewModel(sessionEventBus: SessionEventBus): MainViewModel =
+    @Test
+    fun isSessionActive_followsTheInMemorySession() {
+        val sessionHolder = SessionHolder()
+        val viewModel = createViewModel(SessionEventBus(), sessionHolder)
+
+        assertFalse(viewModel.isSessionActive())
+
+        sessionHolder.update(accessToken = "token")
+        assertTrue(viewModel.isSessionActive())
+
+        sessionHolder.clear()
+        assertFalse(viewModel.isSessionActive())
+    }
+
+    private fun createViewModel(
+        sessionEventBus: SessionEventBus,
+        sessionHolder: SessionHolder = SessionHolder(),
+    ): MainViewModel =
         MainViewModel(
-            SessionExpiredObservable(
-                TestDispatchersProvider(Dispatchers.Unconfined),
-                sessionEventBus,
-            )
+            sessionExpiredObservable =
+                SessionExpiredObservable(
+                    TestDispatchersProvider(Dispatchers.Unconfined),
+                    sessionEventBus,
+                ),
+            isSessionActiveInteractor = IsSessionActiveInteractor(sessionHolder),
         )
 }

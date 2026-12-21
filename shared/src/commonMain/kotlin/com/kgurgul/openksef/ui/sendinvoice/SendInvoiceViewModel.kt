@@ -27,6 +27,7 @@ import com.kgurgul.openksef.domain.invoice.EuVat
 import com.kgurgul.openksef.domain.invoice.InvoiceBuilder
 import com.kgurgul.openksef.domain.invoice.InvoiceData
 import com.kgurgul.openksef.domain.invoice.InvoiceLineItem
+import com.kgurgul.openksef.domain.invoice.InvoiceNumberSuggestion
 import com.kgurgul.openksef.domain.invoice.InvoicePayment
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplateItem
@@ -36,15 +37,19 @@ import com.kgurgul.openksef.domain.invoice.Quantity
 import com.kgurgul.openksef.domain.invoice.Regon
 import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.invoke
+import com.kgurgul.openksef.domain.model.KsefEnvironment
 import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.domain.observable.InvoiceTemplatesObservable
 import com.kgurgul.openksef.domain.observable.SellerConfigObservable
 import com.kgurgul.openksef.domain.observe
 import com.kgurgul.openksef.domain.result.DeleteInvoiceTemplateInteractor
+import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
 import com.kgurgul.openksef.domain.result.GetSessionNipInteractor
 import com.kgurgul.openksef.domain.result.SaveInvoiceTemplateInteractor
 import com.kgurgul.openksef.domain.result.SendInvoiceInteractor
+import com.kgurgul.openksef.domain.result.SuggestInvoiceNumberInteractor
 import kotlin.time.Clock
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +84,21 @@ data class InvoiceLineItemUi(
     val grossValue: Money = Money.ZERO,
 )
 
+/**
+ * What the user confirms before sending: exactly the [invoice] that is sent, and the KSeF
+ * [environment] it goes to (`null` when unknown).
+ */
+data class SendInvoiceConfirmation(val invoice: InvoiceData, val environment: KsefEnvironment?) {
+    val totalNet: Money
+        get() = Money.sum(invoice.items.map { it.netValue })
+
+    val totalGross: Money
+        get() = Money.sum(invoice.items.map { it.grossValue })
+
+    val totalVat: Money
+        get() = totalGross - totalNet
+}
+
 /** The payment state the user picks; [PARTIALLY_PAID] also asks for the amount paid. */
 enum class PaymentStatusOption {
     UNPAID,
@@ -87,6 +107,8 @@ enum class PaymentStatusOption {
 }
 
 data class SendInvoiceUiState(
+    /** The KSeF environment of the session, which the invoice is sent to. */
+    val environment: KsefEnvironment? = null,
     val sellerNip: String = "",
     val sellerName: String = "",
     val sellerAddress: String = "",
@@ -98,6 +120,8 @@ data class SendInvoiceUiState(
     val buyerName: String = "",
     val buyerAddress: String = "",
     val invoiceNumber: String = "",
+    /** The proposed [invoiceNumber]; the number follows it while the user has not changed it. */
+    val invoiceNumberSuggestion: InvoiceNumberSuggestion? = null,
     val issueDate: String = "",
     val placeOfIssue: String = "",
     val items: List<InvoiceLineItemUi> = listOf(InvoiceLineItemUi()),
@@ -117,6 +141,8 @@ data class SendInvoiceUiState(
     val selectedTemplateId: String? = null,
     val currency: String = "PLN",
     val isLoading: Boolean = false,
+    /** Shown once the form is valid; the invoice is sent only after the user confirms it. */
+    val confirmation: SendInvoiceConfirmation? = null,
     val isSent: Boolean = false,
     val sentReferenceNumber: String = "",
     val sentKsefNumber: String = "",
@@ -131,33 +157,33 @@ data class SendInvoiceUiState(
 class SendInvoiceViewModel(
     private val sendInvoiceInteractor: SendInvoiceInteractor,
     getSessionNipInteractor: GetSessionNipInteractor,
+    getSessionEnvironmentInteractor: GetSessionEnvironmentInteractor,
+    private val suggestInvoiceNumberInteractor: SuggestInvoiceNumberInteractor,
     invoiceTemplatesObservable: InvoiceTemplatesObservable,
     sellerConfigObservable: SellerConfigObservable,
     private val saveInvoiceTemplateInteractor: SaveInvoiceTemplateInteractor,
     private val deleteInvoiceTemplateInteractor: DeleteInvoiceTemplateInteractor,
 ) : ViewModel() {
 
-    private val formState =
-        MutableStateFlow(
-            SendInvoiceUiState(
-                issueDate = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
-            )
-        )
+    private val formState = MutableStateFlow(SendInvoiceUiState(issueDate = today().toString()))
+
+    private var invoiceNumberSuggestionJob: Job? = null
 
     /** Seller edits; `null` fields fall back to the persisted seller config. */
     private val sellerEdits = MutableStateFlow(SellerEdits())
-    private val sessionNip = MutableStateFlow("")
+    private val session = MutableStateFlow(SessionDetails())
 
     val uiState: StateFlow<SendInvoiceUiState> =
         combine(
                 formState,
                 sellerEdits,
-                sessionNip,
+                session,
                 invoiceTemplatesObservable.observe(),
                 sellerConfigObservable.observe(),
-            ) { form, edits, nip, templates, config ->
+            ) { form, edits, session, templates, config ->
                 form.copy(
-                    sellerNip = nip,
+                    environment = session.environment,
+                    sellerNip = session.nip,
                     sellerName = edits.name ?: config?.name ?: "",
                     sellerAddress = edits.address ?: config?.address ?: "",
                     sellerRegon = edits.regon ?: config?.regon ?: "",
@@ -174,7 +200,14 @@ class SendInvoiceViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SendInvoiceUiState())
 
     init {
-        viewModelScope.launch { sessionNip.value = getSessionNipInteractor() ?: "" }
+        viewModelScope.launch {
+            session.value =
+                SessionDetails(
+                    nip = getSessionNipInteractor() ?: "",
+                    environment = getSessionEnvironmentInteractor(),
+                )
+        }
+        suggestInvoiceNumber(formState.value.issueDate)
     }
 
     fun onSellerNameChanged(name: String) {
@@ -229,6 +262,8 @@ class SendInvoiceViewModel(
     fun onIssueDateChanged(date: String) {
         formState.update { it.copy(issueDate = date) }
         clearValidationErrors(FIELD_ISSUE_DATE)
+        // The number of another month starts its own sequence.
+        suggestInvoiceNumber(date)
     }
 
     fun onPlaceOfIssueChanged(placeOfIssue: String) {
@@ -383,8 +418,13 @@ class SendInvoiceViewModel(
         return item.copy(netValue = net, grossValue = gross)
     }
 
-    fun send() {
+    /**
+     * Validates the form and, when it is valid, asks the user to confirm the invoice (see
+     * [onConfirmSendClick]): a sent invoice cannot be changed or deleted.
+     */
+    fun onSendClick() {
         val state = uiState.value
+        if (state.isLoading) return
         val errors = validate(state)
 
         if (errors.isNotEmpty()) {
@@ -397,10 +437,22 @@ class SendInvoiceViewModel(
             return
         }
 
-        formState.update { it.copy(isLoading = true, error = null) }
+        val confirmation = SendInvoiceConfirmation(state.toInvoiceData(), state.environment)
+        formState.update { it.copy(confirmation = confirmation, error = null) }
+    }
+
+    fun onDismissConfirmation() {
+        formState.update { it.copy(confirmation = null) }
+    }
+
+    /** Sends the invoice the user confirmed, unchanged by any later edit. */
+    fun onConfirmSendClick() {
+        val confirmation = formState.value.confirmation ?: return
+        if (formState.value.isLoading) return
+        formState.update { it.copy(confirmation = null, isLoading = true, error = null) }
 
         viewModelScope.launch {
-            val xml = InvoiceBuilder.buildXml(state.toInvoiceData())
+            val xml = InvoiceBuilder.buildXml(confirmation.invoice)
             sendInvoiceInteractor(xml)
                 .onSuccess { result ->
                     formState.update {
@@ -563,6 +615,38 @@ class SendInvoiceViewModel(
         )
     }
 
+    /**
+     * Proposes the next number for the month of [issueDate]. It never replaces a number the user
+     * typed: only a blank number or the previous suggestion is updated.
+     */
+    private fun suggestInvoiceNumber(issueDate: String) {
+        val date = runCatching { LocalDate.parse(issueDate) }.getOrNull() ?: return
+        if (!formState.value.isInvoiceNumberUntouched) return
+        invoiceNumberSuggestionJob?.cancel()
+        invoiceNumberSuggestionJob = viewModelScope.launch {
+            val suggestion =
+                suggestInvoiceNumberInteractor(
+                    SuggestInvoiceNumberInteractor.Params(issueDate = date, today = today())
+                )
+            formState.update { state ->
+                if (state.isInvoiceNumberUntouched) {
+                    state.copy(
+                        invoiceNumber = suggestion.number,
+                        invoiceNumberSuggestion = suggestion,
+                        validationErrors = state.validationErrors - FIELD_INVOICE_NUMBER,
+                    )
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
+    private val SendInvoiceUiState.isInvoiceNumberUntouched: Boolean
+        get() = invoiceNumber.isBlank() || invoiceNumber == invoiceNumberSuggestion?.number
+
+    private fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
     private fun clearValidationErrors(vararg fields: String) {
         formState.update { it.copy(validationErrors = it.validationErrors - fields.toSet()) }
     }
@@ -571,6 +655,11 @@ class SendInvoiceViewModel(
         LocalDate.parse(date)
     }
         .isSuccess
+
+    private data class SessionDetails(
+        val nip: String = "",
+        val environment: KsefEnvironment? = null,
+    )
 
     private data class SellerEdits(
         val name: String? = null,

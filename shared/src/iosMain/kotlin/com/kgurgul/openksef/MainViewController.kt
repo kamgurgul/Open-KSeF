@@ -21,11 +21,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
-import com.kgurgul.openksef.di.appModule
+import com.kgurgul.openksef.di.initKoin
 import com.kgurgul.openksef.ui.navigation.IosNativeNavigation
 import com.kgurgul.openksef.ui.navigation.IosNativeNavigationRenderer
 import com.kgurgul.openksef.ui.navigation.LocalNativeNavigation
-import org.koin.core.context.startKoin
 
 /**
  * @param nativeNavigationRenderer renderer of the native navigation elements (Liquid Glass) or null
@@ -34,7 +33,7 @@ import org.koin.core.context.startKoin
 fun MainViewController(
     nativeNavigationRenderer: IosNativeNavigationRenderer?
 ): platform.UIKit.UIViewController {
-    startKoin { modules(appModule) }
+    initKoin()
     return ComposeUIViewController {
         val nativeNavigation =
             remember(nativeNavigationRenderer) {

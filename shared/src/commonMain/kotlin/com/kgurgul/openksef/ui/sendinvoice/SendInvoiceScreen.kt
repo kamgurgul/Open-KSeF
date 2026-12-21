@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -39,11 +40,13 @@ import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.domain.invoice.BuyerIdType
 import com.kgurgul.openksef.domain.invoice.EuVat
+import com.kgurgul.openksef.domain.invoice.InvoiceNumberSuggestion
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
 import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
+import com.kgurgul.openksef.ui.components.BottomActionBar
 import com.kgurgul.openksef.ui.components.LoadingOverlay
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
@@ -87,6 +90,8 @@ import openksef.shared.generated.resources.send_invoice_ksef_number_label
 import openksef.shared.generated.resources.send_invoice_name
 import openksef.shared.generated.resources.send_invoice_net_value
 import openksef.shared.generated.resources.send_invoice_number
+import openksef.shared.generated.resources.send_invoice_number_suggested
+import openksef.shared.generated.resources.send_invoice_number_suggested_unchecked
 import openksef.shared.generated.resources.send_invoice_paid_amount
 import openksef.shared.generated.resources.send_invoice_payment
 import openksef.shared.generated.resources.send_invoice_payment_date
@@ -164,7 +169,9 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         onBankAccountChanged = viewModel::onBankAccountChanged,
         onBankSwiftChanged = viewModel::onBankSwiftChanged,
         onBankNameChanged = viewModel::onBankNameChanged,
-        onSend = viewModel::send,
+        onSendClick = viewModel::onSendClick,
+        onConfirmSendClick = viewModel::onConfirmSendClick,
+        onDismissConfirmation = viewModel::onDismissConfirmation,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -201,7 +208,9 @@ fun SendInvoiceScreen(
     onBankAccountChanged: (String) -> Unit,
     onBankSwiftChanged: (String) -> Unit,
     onBankNameChanged: (String) -> Unit,
-    onSend: () -> Unit,
+    onSendClick: () -> Unit,
+    onConfirmSendClick: () -> Unit,
+    onDismissConfirmation: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showSaveTemplateDialog by remember { mutableStateOf(false) }
@@ -253,11 +262,28 @@ fun SendInvoiceScreen(
         )
     }
 
+    uiState.confirmation?.let { confirmation ->
+        SendInvoiceConfirmationDialog(
+            confirmation = confirmation,
+            onConfirm = onConfirmSendClick,
+            onDismiss = onDismissConfirmation,
+        )
+    }
+
     Scaffold(
         topBar = {
             PrimaryTopAppBar(
                 title = stringResource(Res.string.send_invoice_title),
                 navigationIcon = { BackNavigationIconButton(onClick = onNavigateBack) },
+            )
+        },
+        // Kept at the bottom while the form scrolls.
+        bottomBar = {
+            BottomActionBar(
+                text = stringResource(Res.string.send_invoice_send),
+                icon = Icons.AutoMirrored.Filled.Send,
+                loading = uiState.isLoading,
+                onClick = onSendClick,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -421,9 +447,14 @@ fun SendInvoiceScreen(
                             SendInvoiceViewModel.FIELD_INVOICE_NUMBER
                         ),
                     supportingText =
-                        uiState.validationErrors[SendInvoiceViewModel.FIELD_INVOICE_NUMBER]?.let {
-                            { Text(it.asString()) }
-                        },
+                        invoiceNumberSupportingText(
+                            error =
+                                uiState.validationErrors[SendInvoiceViewModel.FIELD_INVOICE_NUMBER],
+                            suggestion =
+                                uiState.invoiceNumberSuggestion?.takeIf {
+                                    it.number == uiState.invoiceNumber
+                                },
+                        ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -504,24 +535,7 @@ fun SendInvoiceScreen(
                     onBankNameChanged = onBankNameChanged,
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Button(
-                    onClick = onSend,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Text(stringResource(Res.string.send_invoice_send))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             LoadingOverlay(isLoading = uiState.isLoading)
@@ -978,7 +992,7 @@ private fun PaymentMethodSelector(selected: PaymentMethod, onSelected: (PaymentM
     }
 }
 
-private fun PaymentMethod.labelResource(): StringResource =
+internal fun PaymentMethod.labelResource(): StringResource =
     when (this) {
         PaymentMethod.CASH -> Res.string.payment_method_cash
         PaymentMethod.CARD -> Res.string.payment_method_card
@@ -987,6 +1001,31 @@ private fun PaymentMethod.labelResource(): StringResource =
         PaymentMethod.CREDIT -> Res.string.payment_method_credit
         PaymentMethod.TRANSFER -> Res.string.payment_method_transfer
         PaymentMethod.MOBILE -> Res.string.payment_method_mobile
+    }
+
+/** The validation error, or where the proposed number comes from while it is unchanged. */
+private fun invoiceNumberSupportingText(
+    error: UiText?,
+    suggestion: InvoiceNumberSuggestion?,
+): (@Composable () -> Unit)? =
+    when {
+        error != null -> {
+            { Text(error.asString()) }
+        }
+        suggestion != null -> {
+            {
+                Text(
+                    stringResource(
+                        if (suggestion.isBasedOnIssuedInvoices) {
+                            Res.string.send_invoice_number_suggested
+                        } else {
+                            Res.string.send_invoice_number_suggested_unchecked
+                        }
+                    )
+                )
+            }
+        }
+        else -> null
     }
 
 @Composable

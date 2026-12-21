@@ -39,6 +39,8 @@ import com.kgurgul.openksef.common.PlatformVerticalScrollbar
 import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
+import com.kgurgul.openksef.ui.components.BottomActionBar
+import com.kgurgul.openksef.ui.components.appTopAppBarColors
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_download_pdf
 import openksef.shared.generated.resources.action_export_pdf
@@ -113,13 +115,7 @@ fun InvoiceDetailScreen(
                 navigationIcon = {
                     BackNavigationIconButton(onClick = onNavigateBack)
                 },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                colors = appTopAppBarColors(),
             )
         },
         bottomBar = {
@@ -269,36 +265,6 @@ private fun XmlContent(invoiceXml: String, modifier: Modifier = Modifier) {
                 }
                 PlatformVerticalScrollbar(verticalScrollState)
                 PlatformHorizontalScrollbar(horizontalScrollState)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BottomActionBar(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    loading: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(52.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Icon(icon, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = text)
             }
         }
     }

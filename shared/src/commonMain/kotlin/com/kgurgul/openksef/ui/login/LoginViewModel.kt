@@ -31,6 +31,7 @@ import com.kgurgul.openksef.domain.result.InitSessionInteractor
 import com.kgurgul.openksef.domain.result.IsBiometricAvailableInteractor
 import com.kgurgul.openksef.domain.result.PersistCredentialsInteractor
 import com.kgurgul.openksef.domain.result.SetEnvironmentInteractor
+import com.kgurgul.openksef.ui.navigation.LoginKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -69,7 +70,7 @@ sealed interface LoginEvent {
 }
 
 class LoginViewModel(
-    private val autoLogin: Boolean,
+    key: LoginKey,
     private val initSessionInteractor: InitSessionInteractor,
     private val setEnvironmentInteractor: SetEnvironmentInteractor,
     private val getSavedCredentialsInteractor: GetSavedCredentialsInteractor,
@@ -77,6 +78,9 @@ class LoginViewModel(
     private val isBiometricAvailableInteractor: IsBiometricAvailableInteractor,
     private val authenticateBiometricInteractor: AuthenticateBiometricInteractor,
 ) : ViewModel() {
+
+    /** True only for the app-start entry, see [LoginKey.autoLogin]. */
+    private val autoLogin = key.autoLogin
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()

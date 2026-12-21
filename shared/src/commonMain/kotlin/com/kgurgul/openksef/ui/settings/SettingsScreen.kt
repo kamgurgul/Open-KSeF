@@ -23,16 +23,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Store
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,11 +44,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
 import com.kgurgul.openksef.ui.theme.jetBrainsMonoFamily
 import openksef.shared.generated.resources.Res
+import openksef.shared.generated.resources.action_logout
 import openksef.shared.generated.resources.login_environment_label
 import openksef.shared.generated.resources.login_nip_label
 import openksef.shared.generated.resources.settings_account
@@ -59,12 +65,19 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
     onSellerConfigClick: () -> Unit,
+    onLoggedOut: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            SettingsEvent.LoggedOut -> onLoggedOut()
+        }
+    }
     SettingsScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
         onSellerConfigClick = onSellerConfigClick,
+        onLogoutClick = viewModel::onLogoutClick,
     )
 }
 
@@ -73,6 +86,7 @@ fun SettingsScreen(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
     onSellerConfigClick: () -> Unit,
+    onLogoutClick: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -138,7 +152,35 @@ fun SettingsScreen(
                     Text(stringResource(Res.string.settings_seller_info))
                 }
             }
+            Spacer(modifier = Modifier.height(GROUP_SPACING))
+            SettingsGroup {
+                LogoutItem(isLoggingOut = uiState.isLoggingOut, onClick = onLogoutClick)
+            }
         }
+    }
+}
+
+/** Ends the session; in the error color, as it leaves the signed-in part of the app. */
+@Composable
+private fun LogoutItem(isLoggingOut: Boolean, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        enabled = !isLoggingOut,
+        leadingContent = {
+            if (isLoggingOut) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Filled.Logout,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+        colors = ListItemDefaults.segmentedColors(),
+    ) {
+        Text(stringResource(Res.string.action_logout), color = MaterialTheme.colorScheme.error)
     }
 }
 

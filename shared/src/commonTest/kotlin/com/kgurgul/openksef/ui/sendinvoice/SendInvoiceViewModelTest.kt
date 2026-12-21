@@ -25,17 +25,22 @@ import com.kgurgul.openksef.data.repository.InvoiceTemplateRepository
 import com.kgurgul.openksef.data.repository.KsefRepository
 import com.kgurgul.openksef.data.repository.SellerConfigRepository
 import com.kgurgul.openksef.domain.invoice.BuyerIdType
+import com.kgurgul.openksef.domain.invoice.BuyerTaxId
+import com.kgurgul.openksef.domain.invoice.InvoiceNumberSuggestion
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
 import com.kgurgul.openksef.domain.invoice.SellerConfig
 import com.kgurgul.openksef.domain.invoice.VatRate
+import com.kgurgul.openksef.domain.model.KsefEnvironment
 import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.domain.observable.InvoiceTemplatesObservable
 import com.kgurgul.openksef.domain.observable.SellerConfigObservable
 import com.kgurgul.openksef.domain.result.DeleteInvoiceTemplateInteractor
+import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
 import com.kgurgul.openksef.domain.result.GetSessionNipInteractor
 import com.kgurgul.openksef.domain.result.SaveInvoiceTemplateInteractor
 import com.kgurgul.openksef.domain.result.SendInvoiceInteractor
+import com.kgurgul.openksef.domain.result.SuggestInvoiceNumberInteractor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -58,6 +63,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -69,6 +75,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -80,6 +89,9 @@ class SendInvoiceViewModelTest {
 
     /** The invoice XML the view model sent to the mocked KSeF API, if any. */
     private var sentXml: String? = null
+
+    /** Numbers of the invoices already issued in the mocked KSeF; `null` fails the query. */
+    private var issuedInvoiceNumbers: List<String>? = emptyList()
 
     @BeforeTest
     fun setup() {
@@ -152,8 +164,11 @@ class SendInvoiceViewModelTest {
     fun send_emptyFields_setsValidationErrors() = runTest {
         val viewModel = createViewModel()
         collectUiState(viewModel)
+        // Clear the proposed number.
+        viewModel.onInvoiceNumberChanged("")
+        testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         val errors = viewModel.uiState.value.validationErrors
@@ -162,6 +177,7 @@ class SendInvoiceViewModelTest {
         assertTrue(errors.containsKey("buyerName"))
         assertTrue(errors.containsKey("invoiceNumber"))
         assertNotNull(viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.confirmation)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -181,7 +197,7 @@ class SendInvoiceViewModelTest {
         viewModel.onIssueDateChanged("08.07.2026")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -198,7 +214,7 @@ class SendInvoiceViewModelTest {
 
         viewModel.onIssueDateChanged("not-a-date")
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.validationErrors.containsKey("issueDate"))
 
@@ -223,7 +239,8 @@ class SendInvoiceViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         val state = viewModel.uiState.first { it.isSent || it.error != null }
 
         assertTrue(state.isSent, "Expected isSent, error: ${state.error}")
@@ -385,7 +402,8 @@ class SendInvoiceViewModelTest {
         collectUiState(viewModel)
         fillValidDomesticForm(viewModel)
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         viewModel.uiState.first { it.isSent || it.error != null }
 
         val xml = assertNotNull(sentXml)
@@ -404,7 +422,8 @@ class SendInvoiceViewModelTest {
         viewModel.onPaymentMethodChanged(PaymentMethod.CASH)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         viewModel.uiState.first { it.isSent || it.error != null }
 
         val xml = assertNotNull(sentXml)
@@ -421,7 +440,7 @@ class SendInvoiceViewModelTest {
         viewModel.onBankSwiftChanged("BPKO")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         val errors = viewModel.uiState.value.validationErrors
@@ -478,7 +497,8 @@ class SendInvoiceViewModelTest {
         // The payment date defaults to the issue date.
         assertEquals("2026-10-21", viewModel.uiState.value.paymentDate)
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         val state = viewModel.uiState.first { it.isSent || it.error != null }
 
         assertTrue(state.isSent, "Expected isSent, errors: ${state.validationErrors}")
@@ -513,7 +533,8 @@ class SendInvoiceViewModelTest {
         viewModel.onReverseChargeChanged(true)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         viewModel.uiState.first { it.isSent || it.error != null }
 
         val xml = assertNotNull(sentXml)
@@ -529,7 +550,7 @@ class SendInvoiceViewModelTest {
         viewModel.onBuyerIdTypeChanged(BuyerIdType.EU_VAT)
         viewModel.onBuyerEuVatNumberChanged("1234567890123")
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         val errors = viewModel.uiState.value.validationErrors
@@ -542,7 +563,7 @@ class SendInvoiceViewModelTest {
     fun onBuyerIdTypeChanged_clearsBuyerIdErrors() = runTest {
         val viewModel = createViewModel()
         collectUiState(viewModel)
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.validationErrors.containsKey("buyerNip"))
 
@@ -562,7 +583,8 @@ class SendInvoiceViewModelTest {
         viewModel.onPaymentDateChanged("2026-11-20")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         val state = viewModel.uiState.first { it.isSent || it.error != null }
 
         assertTrue(state.isSent, "Expected isSent, errors: ${state.validationErrors}")
@@ -583,7 +605,7 @@ class SendInvoiceViewModelTest {
         for (amount in listOf("123", "200", "0", "abc")) {
             viewModel.onPaidAmountChanged(amount)
             testDispatcher.scheduler.advanceUntilIdle()
-            viewModel.send()
+            viewModel.onSendClick()
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertTrue(
@@ -606,7 +628,7 @@ class SendInvoiceViewModelTest {
         viewModel.onDueDateChanged("tomorrow")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         val errors = viewModel.uiState.value.validationErrors
@@ -682,7 +704,8 @@ class SendInvoiceViewModelTest {
         viewModel.onSellerRegonChanged("364-915-157")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         val state = viewModel.uiState.first { it.isSent || it.error != null }
 
         assertTrue(state.isSent, "Expected isSent, errors: ${state.validationErrors}")
@@ -702,7 +725,7 @@ class SendInvoiceViewModelTest {
         viewModel.onSellerRegonChanged("123456784")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(
@@ -748,7 +771,8 @@ class SendInvoiceViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
+        viewModel.onConfirmSendClick()
         viewModel.uiState.first { it.isSent || it.error != null }
 
         val xml = assertNotNull(sentXml)
@@ -767,13 +791,147 @@ class SendInvoiceViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.send()
+        viewModel.onSendClick()
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(
             viewModel.uiState.value.validationErrors.containsKey(SendInvoiceViewModel.FIELD_ITEMS)
         )
         assertNull(sentXml)
+    }
+
+    @Test
+    fun onSendClick_validForm_asksForConfirmationWithoutSending() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        val confirmation = assertNotNull(state.confirmation)
+        assertEquals("FV/2026/001", confirmation.invoice.invoiceNumber)
+        assertEquals(BuyerTaxId.Nip("2222222222"), confirmation.invoice.buyerTaxId)
+        assertEquals(Money.fromMajorUnits(100), confirmation.totalNet)
+        assertEquals(Money.fromMajorUnits(23), confirmation.totalVat)
+        assertEquals(Money.fromMajorUnits(123), confirmation.totalGross)
+        assertEquals(KsefEnvironment.TEST, confirmation.environment)
+        assertFalse(state.isLoading)
+        assertFalse(state.isSent)
+        assertNull(sentXml)
+    }
+
+    @Test
+    fun onConfirmSendClick_sendsTheConfirmedInvoice() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onSendClick()
+        // What was confirmed is sent, even if the form changed behind the dialog.
+        viewModel.onInvoiceNumberChanged("FV/2026/999")
+
+        viewModel.onConfirmSendClick()
+        val state = viewModel.uiState.first { it.isSent || it.error != null }
+
+        assertTrue(state.isSent, "Expected isSent, error: ${state.error}")
+        assertNull(state.confirmation)
+        assertTrue(assertNotNull(sentXml).contains("<P_2>FV/2026/001</P_2>"), sentXml)
+    }
+
+    @Test
+    fun onDismissConfirmation_closesTheDialogWithoutSending() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onDismissConfirmation()
+        viewModel.onConfirmSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.confirmation)
+        assertFalse(viewModel.uiState.value.isSent)
+        assertNull(sentXml)
+    }
+
+    @Test
+    fun confirmation_carriesTheProductionEnvironment() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK, KsefEnvironment.PRODUCTION)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(KsefEnvironment.PRODUCTION, viewModel.uiState.value.environment)
+        assertEquals(
+            KsefEnvironment.PRODUCTION,
+            assertNotNull(viewModel.uiState.value.confirmation).environment,
+        )
+    }
+
+    @Test
+    fun initialState_suggestsTheNextNumberOfTheCurrentMonth() = runTest {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val month = "${today.month.number}/${today.year}"
+        issuedInvoiceNumbers = listOf("1/$month", "2/$month", "FV/1/$month")
+
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+
+        val state = viewModel.uiState.value
+        assertEquals("3/$month", state.invoiceNumber)
+        assertEquals(
+            InvoiceNumberSuggestion("3/$month", isBasedOnIssuedInvoices = true),
+            state.invoiceNumberSuggestion,
+        )
+    }
+
+    @Test
+    fun onIssueDateChanged_anotherMonth_suggestsItsOwnSequence() = runTest {
+        issuedInvoiceNumbers = listOf("1/10/2026", "2/10/2026", "5/11/2026")
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+
+        val initial = viewModel.uiState.value.invoiceNumber
+
+        viewModel.onIssueDateChanged("2026-10-30")
+        assertEquals("3/10/2026", viewModel.awaitNewSuggestion(previous = initial))
+
+        viewModel.onIssueDateChanged("2026-11-02")
+        assertEquals("6/11/2026", viewModel.awaitNewSuggestion(previous = "3/10/2026"))
+    }
+
+    @Test
+    fun onIssueDateChanged_keepsANumberTheUserTyped() = runTest {
+        issuedInvoiceNumbers = listOf("1/10/2026")
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+        viewModel.onInvoiceNumberChanged("FV/A/7")
+
+        viewModel.onIssueDateChanged("2026-10-30")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("FV/A/7", viewModel.uiState.value.invoiceNumber)
+    }
+
+    @Test
+    fun suggestion_ksefUnavailable_proposesTheFirstNumberUnchecked() = runTest {
+        issuedInvoiceNumbers = null
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+        val initial = viewModel.uiState.value.invoiceNumber
+
+        viewModel.onIssueDateChanged("2026-10-30")
+        viewModel.awaitNewSuggestion(previous = initial)
+
+        assertEquals(
+            InvoiceNumberSuggestion("1/10/2026", isBasedOnIssuedInvoices = false),
+            viewModel.uiState.value.invoiceNumberSuggestion,
+        )
+        assertEquals("1/10/2026", viewModel.uiState.value.invoiceNumber)
     }
 
     /** Fills a valid domestic invoice: one 23% item of 100 net. */
@@ -789,11 +947,19 @@ class SendInvoiceViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
     }
 
-    /** Keeps [SendInvoiceViewModel.uiState] hot for `value` reads and runs pending init work. */
-    private fun TestScope.collectUiState(viewModel: SendInvoiceViewModel) {
+    /**
+     * Keeps [SendInvoiceViewModel.uiState] hot for `value` reads and runs pending init work,
+     * including the number suggestion, whose KSeF query completes on the HTTP client's own thread.
+     */
+    private suspend fun TestScope.collectUiState(viewModel: SendInvoiceViewModel) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.uiState.first { it.invoiceNumberSuggestion != null }
     }
+
+    /** Waits for a new number suggestion after [previous]. */
+    private suspend fun SendInvoiceViewModel.awaitNewSuggestion(previous: String): String =
+        uiState.first { it.invoiceNumberSuggestion?.number != previous }.invoiceNumber
 
     /** Recovers the invoice XML from a send request; the fake crypto leaves it unencrypted. */
     @OptIn(ExperimentalEncodingApi::class)
@@ -807,7 +973,10 @@ class SendInvoiceViewModelTest {
         return Base64.decode(content).decodeToString()
     }
 
-    private fun createViewModel(sellerConfig: SellerConfig? = null): SendInvoiceViewModel {
+    private fun createViewModel(
+        sellerConfig: SellerConfig? = null,
+        environment: KsefEnvironment = KsefEnvironment.TEST,
+    ): SendInvoiceViewModel {
         val jsonHeaders =
             headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
         val engine = MockEngine { request ->
@@ -834,6 +1003,24 @@ class SendInvoiceViewModelTest {
                     respond(
                         content = """{"referenceNumber":"R-001"}""",
                         status = HttpStatusCode.Accepted,
+                        headers = jsonHeaders,
+                    )
+                }
+
+                path.endsWith("/invoices/query/metadata") -> {
+                    val numbers = issuedInvoiceNumbers
+                    respond(
+                        content =
+                            numbers?.let {
+                                """{"hasMore":false,"invoices":[""" +
+                                    it.joinToString(",") { number ->
+                                        """{"ksefNumber":"K-$number","invoiceNumber":"$number"}"""
+                                    } +
+                                    "]}"
+                            } ?: "unavailable",
+                        status =
+                            if (numbers != null) HttpStatusCode.OK
+                            else HttpStatusCode.ServiceUnavailable,
                         headers = jsonHeaders,
                     )
                 }
@@ -874,6 +1061,7 @@ class SendInvoiceViewModelTest {
             accessToken = "test-token",
             onlineSessionReferenceNumber = "session-ref",
             nip = "9999999999",
+            baseUrl = environment.baseUrl,
         )
         val api = KsefApi(mockClient)
         val crypto =
@@ -893,6 +1081,10 @@ class SendInvoiceViewModelTest {
         return SendInvoiceViewModel(
             sendInvoiceInteractor = SendInvoiceInteractor(dispatchers, repository),
             getSessionNipInteractor = GetSessionNipInteractor(dispatchers, sessionHolder),
+            getSessionEnvironmentInteractor =
+                GetSessionEnvironmentInteractor(dispatchers, sessionHolder),
+            suggestInvoiceNumberInteractor =
+                SuggestInvoiceNumberInteractor(dispatchers, repository),
             invoiceTemplatesObservable =
                 InvoiceTemplatesObservable(dispatchers, templateRepository),
             sellerConfigObservable = SellerConfigObservable(dispatchers, sellerConfigRepository),

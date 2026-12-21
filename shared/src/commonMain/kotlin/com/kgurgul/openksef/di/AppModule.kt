@@ -56,11 +56,13 @@ import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
 import com.kgurgul.openksef.domain.result.GetSessionNipInteractor
 import com.kgurgul.openksef.domain.result.InitSessionInteractor
 import com.kgurgul.openksef.domain.result.IsBiometricAvailableInteractor
+import com.kgurgul.openksef.domain.result.IsSessionActiveInteractor
 import com.kgurgul.openksef.domain.result.PersistCredentialsInteractor
 import com.kgurgul.openksef.domain.result.SaveInvoiceTemplateInteractor
 import com.kgurgul.openksef.domain.result.SaveSellerConfigInteractor
 import com.kgurgul.openksef.domain.result.SendInvoiceInteractor
 import com.kgurgul.openksef.domain.result.SetEnvironmentInteractor
+import com.kgurgul.openksef.domain.result.SuggestInvoiceNumberInteractor
 import com.kgurgul.openksef.ui.invoicedetail.InvoiceDetailViewModel
 import com.kgurgul.openksef.ui.invoices.InvoiceListViewModel
 import com.kgurgul.openksef.ui.login.LoginViewModel
@@ -133,6 +135,8 @@ val appModule = module {
     factoryOf(::DeleteInvoiceTemplateInteractor)
     factoryOf(::GetSessionNipInteractor)
     factoryOf(::GetSessionEnvironmentInteractor)
+    factoryOf(::IsSessionActiveInteractor)
+    factoryOf(::SuggestInvoiceNumberInteractor)
     factoryOf(::IsBiometricAvailableInteractor)
     factoryOf(::AuthenticateBiometricInteractor)
 
