@@ -19,8 +19,11 @@ package com.kgurgul.openksef.domain.invoice
 /**
  * The user's own seller details, used to pre-fill the seller section of new invoices.
  *
+ * @property address The address, one part per line: the street, then the postal code and town.
  * @property bankAccount The account number buyers pay to, as typed (it may contain spaces).
  * @property bankSwift The optional SWIFT/BIC code, needed for payments from abroad.
+ * @property placeOfIssue The optional default place of issue (`P_1M`), usually the seller's town.
+ * @property regon The optional REGON, printed with the seller's full name in the footer registers.
  */
 data class SellerConfig(
     val name: String = "",
@@ -28,4 +31,6 @@ data class SellerConfig(
     val bankAccount: String = "",
     val bankSwift: String = "",
     val bankName: String = "",
+    val placeOfIssue: String = "",
+    val regon: String = "",
 )

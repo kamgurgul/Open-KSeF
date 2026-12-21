@@ -34,6 +34,8 @@ class RoomSellerConfigRepository(private val dao: SellerConfigDao) : SellerConfi
                     bankAccount = it.bankAccount,
                     bankSwift = it.bankSwift,
                     bankName = it.bankName,
+                    placeOfIssue = it.placeOfIssue,
+                    regon = it.regon,
                 )
             }
         }
@@ -46,6 +48,8 @@ class RoomSellerConfigRepository(private val dao: SellerConfigDao) : SellerConfi
                 bankAccount = config.bankAccount,
                 bankSwift = config.bankSwift,
                 bankName = config.bankName,
+                placeOfIssue = config.placeOfIssue,
+                regon = config.regon,
             )
         )
     }

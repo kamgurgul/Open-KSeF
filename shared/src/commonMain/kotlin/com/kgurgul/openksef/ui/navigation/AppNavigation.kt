@@ -170,6 +170,9 @@ fun AppNavigation() {
                 entries = entries,
                 modifier = Modifier.fillMaxSize().fullScreenBackGesture(),
                 onBack = { backStack.removeLastOrNull() },
+                transitionSpec = screenTransitionSpec(),
+                popTransitionSpec = screenPopTransitionSpec(),
+                predictivePopTransitionSpec = screenPredictivePopTransitionSpec(),
             )
         }
     }

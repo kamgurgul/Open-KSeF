@@ -151,6 +151,9 @@
     <string name="bank_account_number">Account number (NRB/IBAN)</string>
     <string name="bank_swift">SWIFT/BIC (optional)</string>
     <string name="bank_name">Bank name (optional)</string>
+    <string name="address_hint">Street on the first line, postal code and town on the next</string>
+    <string name="place_of_issue">Place of issue (optional)</string>
+    <string name="regon">REGON (optional)</string>
 
     <!-- Errors -->
     <string name="error_nip_invalid">NIP must be 10 digits</string>
@@ -166,6 +169,8 @@
     <string name="error_load_invoice">Failed to load invoice</string>
     <string name="error_required">Required</string>
     <string name="error_items_required">Add at least 1 item</string>
+    <string name="error_quantity_invalid">Enter a quantity above 0 for every item</string>
+    <string name="error_regon_invalid">Enter a valid 9 or 14 digit REGON</string>
     <string name="error_issue_date_invalid">Enter the date in YYYY-MM-DD format</string>
     <string name="error_form_invalid">Cannot send the invoice — correct the highlighted fields</string>
     <string name="error_send_invoice">Failed to send invoice</string>

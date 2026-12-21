@@ -153,6 +153,9 @@
     <string name="bank_account_number">Numer rachunku (NRB/IBAN)</string>
     <string name="bank_swift">SWIFT/BIC (opcjonalnie)</string>
     <string name="bank_name">Nazwa banku (opcjonalnie)</string>
+    <string name="address_hint">Ulica w pierwszej linii, kod pocztowy i miejscowość w kolejnej</string>
+    <string name="place_of_issue">Miejsce wystawienia (opcjonalnie)</string>
+    <string name="regon">REGON (opcjonalnie)</string>
 
     <!-- Errors -->
     <string name="error_nip_invalid">NIP musi mieć 10 cyfr</string>
@@ -168,6 +171,8 @@
     <string name="error_load_invoice">Błąd pobierania faktury</string>
     <string name="error_required">Wymagane</string>
     <string name="error_items_required">Dodaj min. 1 pozycję</string>
+    <string name="error_quantity_invalid">Podaj ilość większą od 0 dla każdej pozycji</string>
+    <string name="error_regon_invalid">Podaj poprawny 9- lub 14-cyfrowy REGON</string>
     <string name="error_issue_date_invalid">Podaj datę w formacie RRRR-MM-DD</string>
     <string name="error_form_invalid">Nie można wysłać faktury — popraw zaznaczone pola</string>
     <string name="error_send_invoice">Błąd wysyłania faktury</string>

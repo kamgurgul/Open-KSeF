@@ -51,6 +51,7 @@ import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_cancel
 import openksef.shared.generated.resources.action_delete
 import openksef.shared.generated.resources.action_ok
+import openksef.shared.generated.resources.address_hint
 import openksef.shared.generated.resources.amount_pln
 import openksef.shared.generated.resources.bank_account_number
 import openksef.shared.generated.resources.bank_name
@@ -66,6 +67,8 @@ import openksef.shared.generated.resources.payment_method_voucher
 import openksef.shared.generated.resources.payment_status_paid
 import openksef.shared.generated.resources.payment_status_partially_paid
 import openksef.shared.generated.resources.payment_status_unpaid
+import openksef.shared.generated.resources.place_of_issue
+import openksef.shared.generated.resources.regon
 import openksef.shared.generated.resources.send_invoice_add_item
 import openksef.shared.generated.resources.send_invoice_address
 import openksef.shared.generated.resources.send_invoice_buyer
@@ -136,6 +139,7 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         onNavigateBack = onNavigateBack,
         onSellerNameChanged = viewModel::onSellerNameChanged,
         onSellerAddressChanged = viewModel::onSellerAddressChanged,
+        onSellerRegonChanged = viewModel::onSellerRegonChanged,
         onBuyerIdTypeChanged = viewModel::onBuyerIdTypeChanged,
         onBuyerNipChanged = viewModel::onBuyerNipChanged,
         onBuyerEuCountryChanged = viewModel::onBuyerEuCountryChanged,
@@ -144,6 +148,7 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         onBuyerAddressChanged = viewModel::onBuyerAddressChanged,
         onInvoiceNumberChanged = viewModel::onInvoiceNumberChanged,
         onIssueDateChanged = viewModel::onIssueDateChanged,
+        onPlaceOfIssueChanged = viewModel::onPlaceOfIssueChanged,
         onTemplateSelected = viewModel::onTemplateSelected,
         onDeleteTemplate = viewModel::onDeleteTemplate,
         onSaveTemplate = viewModel::onSaveTemplate,
@@ -171,6 +176,7 @@ fun SendInvoiceScreen(
     onNavigateBack: () -> Unit,
     onSellerNameChanged: (String) -> Unit,
     onSellerAddressChanged: (String) -> Unit,
+    onSellerRegonChanged: (String) -> Unit,
     onBuyerIdTypeChanged: (BuyerIdType) -> Unit,
     onBuyerNipChanged: (String) -> Unit,
     onBuyerEuCountryChanged: (String) -> Unit,
@@ -179,6 +185,7 @@ fun SendInvoiceScreen(
     onBuyerAddressChanged: (String) -> Unit,
     onInvoiceNumberChanged: (String) -> Unit,
     onIssueDateChanged: (String) -> Unit,
+    onPlaceOfIssueChanged: (String) -> Unit,
     onTemplateSelected: (InvoiceTemplate) -> Unit,
     onDeleteTemplate: (String) -> Unit,
     onSaveTemplate: (String) -> Unit,
@@ -315,11 +322,22 @@ fun SendInvoiceScreen(
                         uiState.validationErrors.containsKey(
                             SendInvoiceViewModel.FIELD_SELLER_ADDRESS
                         ),
-                    supportingText =
-                        uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_ADDRESS]?.let {
-                            { Text(it.asString()) }
-                        },
+                    supportingText = {
+                        Text(
+                            uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_ADDRESS]
+                                ?.asString() ?: stringResource(Res.string.address_hint)
+                        )
+                    },
                     label = { Text(stringResource(Res.string.send_invoice_address)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FormTextField(
+                    value = uiState.sellerRegon,
+                    onValueChange = onSellerRegonChanged,
+                    label = stringResource(Res.string.regon),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_REGON],
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -386,6 +404,7 @@ fun SendInvoiceScreen(
                     value = uiState.buyerAddress,
                     onValueChange = onBuyerAddressChanged,
                     label = { Text(stringResource(Res.string.send_invoice_address)) },
+                    supportingText = { Text(stringResource(Res.string.address_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -418,6 +437,14 @@ fun SendInvoiceScreen(
                         uiState.validationErrors[SendInvoiceViewModel.FIELD_ISSUE_DATE]?.let {
                             { Text(it.asString()) }
                         },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FormTextField(
+                    value = uiState.placeOfIssue,
+                    onValueChange = onPlaceOfIssueChanged,
+                    label = stringResource(Res.string.place_of_issue),
+                    error = null,
                     modifier = Modifier.fillMaxWidth(),
                 )
 

@@ -20,11 +20,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.toUiText
+import com.kgurgul.openksef.domain.invoke
 import com.kgurgul.openksef.domain.pdf.InvoicePdfExporter
 import com.kgurgul.openksef.domain.pdf.InvoicePdfSharer
+import com.kgurgul.openksef.domain.pdf.KsefPdfDetails
 import com.kgurgul.openksef.domain.pdf.KsefWebPdfRenderer
 import com.kgurgul.openksef.domain.pdf.PdfExportResult
 import com.kgurgul.openksef.domain.result.GetInvoiceInteractor
+import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +101,7 @@ sealed interface InvoiceDetailEvent {
 class InvoiceDetailViewModel(
     private val ksefReferenceNumber: String,
     private val getInvoiceInteractor: GetInvoiceInteractor,
+    private val getSessionEnvironmentInteractor: GetSessionEnvironmentInteractor,
     private val pdfExporter: InvoicePdfExporter,
     private val webPdfRenderer: KsefWebPdfRenderer,
     private val pdfSharer: InvoicePdfSharer,
@@ -218,7 +222,14 @@ class InvoiceDetailViewModel(
     private suspend fun renderPdf(xml: String) {
         pdfState.value = PdfState(isLoading = true)
         try {
-            val bytes = webPdfRenderer.render(xml, ksefReferenceNumber)
+            // The verification link (QR code) points at the environment the invoice lives in.
+            val details =
+                KsefPdfDetails.forInvoice(
+                    invoiceXml = xml,
+                    ksefNumber = ksefReferenceNumber,
+                    environment = getSessionEnvironmentInteractor(),
+                )
+            val bytes = webPdfRenderer.render(xml, details)
             pdfState.value = PdfState(pdfBytes = bytes)
         } catch (e: CancellationException) {
             throw e

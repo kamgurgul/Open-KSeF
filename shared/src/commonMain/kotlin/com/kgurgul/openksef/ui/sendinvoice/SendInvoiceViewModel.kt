@@ -32,6 +32,8 @@ import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplateItem
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
 import com.kgurgul.openksef.domain.invoice.PaymentStatus
+import com.kgurgul.openksef.domain.invoice.Quantity
+import com.kgurgul.openksef.domain.invoice.Regon
 import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.invoke
 import com.kgurgul.openksef.domain.money.Money
@@ -61,6 +63,8 @@ import openksef.shared.generated.resources.error_issue_date_invalid
 import openksef.shared.generated.resources.error_items_required
 import openksef.shared.generated.resources.error_nip_invalid
 import openksef.shared.generated.resources.error_paid_amount_invalid
+import openksef.shared.generated.resources.error_quantity_invalid
+import openksef.shared.generated.resources.error_regon_invalid
 import openksef.shared.generated.resources.error_required
 import openksef.shared.generated.resources.error_send_invoice
 import openksef.shared.generated.resources.error_swift_invalid
@@ -86,6 +90,7 @@ data class SendInvoiceUiState(
     val sellerNip: String = "",
     val sellerName: String = "",
     val sellerAddress: String = "",
+    val sellerRegon: String = "",
     val buyerIdType: BuyerIdType = BuyerIdType.NIP,
     val buyerNip: String = "",
     val buyerEuCountryCode: String = "",
@@ -94,6 +99,7 @@ data class SendInvoiceUiState(
     val buyerAddress: String = "",
     val invoiceNumber: String = "",
     val issueDate: String = "",
+    val placeOfIssue: String = "",
     val items: List<InvoiceLineItemUi> = listOf(InvoiceLineItemUi()),
     /** The user's reverse-charge choice; it is ignored while [isReverseChargeRequired]. */
     val reverseCharge: Boolean = false,
@@ -154,6 +160,8 @@ class SendInvoiceViewModel(
                     sellerNip = nip,
                     sellerName = edits.name ?: config?.name ?: "",
                     sellerAddress = edits.address ?: config?.address ?: "",
+                    sellerRegon = edits.regon ?: config?.regon ?: "",
+                    placeOfIssue = edits.placeOfIssue ?: config?.placeOfIssue ?: "",
                     bankAccount = edits.bankAccount ?: config?.bankAccount ?: "",
                     bankSwift = edits.bankSwift ?: config?.bankSwift ?: "",
                     bankName = edits.bankName ?: config?.bankName ?: "",
@@ -177,6 +185,11 @@ class SendInvoiceViewModel(
     fun onSellerAddressChanged(address: String) {
         sellerEdits.update { it.copy(address = address) }
         clearValidationErrors(FIELD_SELLER_ADDRESS)
+    }
+
+    fun onSellerRegonChanged(regon: String) {
+        sellerEdits.update { it.copy(regon = regon) }
+        clearValidationErrors(FIELD_SELLER_REGON)
     }
 
     fun onBuyerIdTypeChanged(type: BuyerIdType) {
@@ -216,6 +229,10 @@ class SendInvoiceViewModel(
     fun onIssueDateChanged(date: String) {
         formState.update { it.copy(issueDate = date) }
         clearValidationErrors(FIELD_ISSUE_DATE)
+    }
+
+    fun onPlaceOfIssueChanged(placeOfIssue: String) {
+        sellerEdits.update { it.copy(placeOfIssue = placeOfIssue) }
     }
 
     fun onReverseChargeChanged(enabled: Boolean) {
@@ -359,7 +376,7 @@ class SendInvoiceViewModel(
     }
 
     private fun withCalculatedValues(item: InvoiceLineItemUi): InvoiceLineItemUi {
-        val qty = item.quantity.toDoubleOrNull() ?: 0.0
+        val qty = Quantity.parse(item.quantity) ?: 0.0
         val unitPrice = Money.fromFormattedString(item.unitPrice)
         val net = unitPrice * qty
         val gross = net.withVatRate(item.vatRate.percent)
@@ -422,6 +439,9 @@ class SendInvoiceViewModel(
         if (state.sellerAddress.isBlank()) {
             errors[FIELD_SELLER_ADDRESS] = required
         }
+        if (state.sellerRegon.isNotBlank() && !Regon.isValid(state.sellerRegon)) {
+            errors[FIELD_SELLER_REGON] = UiText.Resource(Res.string.error_regon_invalid)
+        }
         when (state.buyerIdType) {
             BuyerIdType.NIP ->
                 if (state.buyerNip.length != 10 || !state.buyerNip.all { it.isDigit() }) {
@@ -449,6 +469,8 @@ class SendInvoiceViewModel(
         }
         if (state.billableItems.isEmpty()) {
             errors[FIELD_ITEMS] = UiText.Resource(Res.string.error_items_required)
+        } else if (state.billableItems.any { (Quantity.parse(it.quantity) ?: 0.0) <= 0.0 }) {
+            errors[FIELD_ITEMS] = UiText.Resource(Res.string.error_quantity_invalid)
         }
 
         if (state.dueDate.isNotBlank() && !isValidIsoDate(state.dueDate)) {
@@ -509,9 +531,11 @@ class SendInvoiceViewModel(
         return InvoiceData(
             invoiceNumber = invoiceNumber,
             issueDate = issueDate,
+            placeOfIssue = placeOfIssue.trim(),
             sellerNip = sellerNip,
             sellerName = sellerName,
             sellerAddress = sellerAddress,
+            sellerRegon = Regon.normalize(sellerRegon),
             buyerTaxId = buyerTaxId,
             buyerName = buyerName,
             buyerAddress = buyerAddress,
@@ -520,7 +544,7 @@ class SendInvoiceViewModel(
                 billableItems.map { item ->
                     InvoiceLineItem(
                         description = item.description,
-                        quantity = item.quantity.toDoubleOrNull() ?: 0.0,
+                        quantity = Quantity.parse(item.quantity) ?: 0.0,
                         unit = item.unit.ifBlank { "szt." },
                         unitPrice = Money.fromFormattedString(item.unitPrice),
                         vatRate = item.vatRate,
@@ -554,11 +578,14 @@ class SendInvoiceViewModel(
         val bankAccount: String? = null,
         val bankSwift: String? = null,
         val bankName: String? = null,
+        val placeOfIssue: String? = null,
+        val regon: String? = null,
     )
 
     companion object {
         const val FIELD_SELLER_NAME = "sellerName"
         const val FIELD_SELLER_ADDRESS = "sellerAddress"
+        const val FIELD_SELLER_REGON = "sellerRegon"
         const val FIELD_BUYER_NIP = "buyerNip"
         const val FIELD_BUYER_EU_COUNTRY = "buyerEuCountry"
         const val FIELD_BUYER_EU_VAT = "buyerEuVat"

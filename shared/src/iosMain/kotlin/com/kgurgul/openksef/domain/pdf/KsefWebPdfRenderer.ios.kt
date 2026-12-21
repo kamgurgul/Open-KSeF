@@ -41,7 +41,7 @@ class IosKsefWebPdfRenderer : KsefWebPdfRenderer {
 
     override val isSupported: Boolean = true
 
-    override suspend fun render(invoiceXml: String, ksefReferenceNumber: String): ByteArray {
+    override suspend fun render(invoiceXml: String, details: KsefPdfDetails): ByteArray {
         val html = KsefPdfHtml.build()
         return withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { cont ->
@@ -74,7 +74,7 @@ class IosKsefWebPdfRenderer : KsefWebPdfRenderer {
                 controller.addScriptMessageHandler(handler, BRIDGE_NAME)
 
                 val delegate =
-                    GenerateNavigationDelegate(invoiceXml, ksefReferenceNumber) { onLoadError ->
+                    GenerateNavigationDelegate(invoiceXml, details) { onLoadError ->
                         if (settled) return@GenerateNavigationDelegate
                         settled = true
                         teardown()
@@ -124,17 +124,13 @@ private class BridgeMessageHandler(private val onMessage: (type: String, data: S
 @OptIn(ExperimentalForeignApi::class)
 private class GenerateNavigationDelegate(
     private val invoiceXml: String,
-    private val ksefReferenceNumber: String,
+    private val details: KsefPdfDetails,
     private val onLoadError: (String) -> Unit,
 ) : NSObject(), WKNavigationDelegateProtocol {
 
     override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
         webView.evaluateJavaScript(GLUE_JS, null)
-        val script =
-            "window.__ksefGenerate(" +
-                "${jsStringLiteral(invoiceXml)}," +
-                "${jsStringLiteral(ksefReferenceNumber)},null);"
-        webView.evaluateJavaScript(script, null)
+        webView.evaluateJavaScript("${KsefPdfHtml.generateCall(invoiceXml, details)};", null)
     }
 
     @ObjCSignatureOverride

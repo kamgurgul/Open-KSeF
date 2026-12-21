@@ -16,11 +16,13 @@
 
 package com.kgurgul.openksef.domain.pdf
 
+import com.kgurgul.openksef.domain.model.KsefEnvironment
 import java.time.ZoneId
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -48,7 +50,7 @@ class JvmKsefWebPdfRendererTest {
     @Test
     fun render_producesTheOfficialVisualizationOfTheSampleInvoice() =
         runTest(timeout = TIMEOUT) {
-            val pdf = renderer.render(sampleInvoice(), KSEF_NUMBER)
+            val pdf = renderer.render(sampleInvoice(), KsefPdfDetails(KSEF_NUMBER))
 
             Loader.loadPDF(pdf).use { document ->
                 assertEquals(3, document.numberOfPages)
@@ -69,6 +71,30 @@ class JvmKsefWebPdfRendererTest {
                     .forEach { expected ->
                         assertTrue(expected in text, "Missing \"$expected\" in:\n$text")
                     }
+                // Without a verification link the bundle leaves the QR code section out.
+                assertFalse(QR_HEADER in text, text)
+                assertFalse("Data nadania numeru KSeF" in text, text)
+            }
+        }
+
+    @Test
+    fun render_withDetails_addsTheVerificationQrCodeAndTheKsefNumberDate() =
+        runTest(timeout = TIMEOUT) {
+            val xml = sampleInvoice()
+            val details = KsefPdfDetails.forInvoice(xml, KSEF_NUMBER, KsefEnvironment.TEST)
+
+            val pdf = renderer.render(xml, details)
+
+            Loader.loadPDF(pdf).use { document ->
+                val text = PDFTextStripper().getText(document)
+                listOf(
+                        "Data nadania numeru KSeF: 08.08.2025",
+                        QR_HEADER,
+                        "https://qr-test.ksef.mf.gov.pl/invoice/",
+                    )
+                    .forEach { expected ->
+                        assertTrue(expected in text, "Missing \"$expected\" in:\n$text")
+                    }
             }
         }
 
@@ -77,11 +103,11 @@ class JvmKsefWebPdfRendererTest {
         runTest(timeout = TIMEOUT) {
             val error =
                 assertFailsWith<IllegalStateException> {
-                    renderer.render("<Dokument/>", KSEF_NUMBER)
+                    renderer.render("<Dokument/>", KsefPdfDetails(KSEF_NUMBER))
                 }
             assertEquals("Unknown XML Version: undefined", error.message)
 
-            val pdf = renderer.render(sampleInvoice(), KSEF_NUMBER)
+            val pdf = renderer.render(sampleInvoice(), KsefPdfDetails(KSEF_NUMBER))
 
             assertEquals("%PDF-", pdf.copyOfRange(0, 5).decodeToString())
         }
@@ -90,16 +116,16 @@ class JvmKsefWebPdfRendererTest {
     fun render_recoversAfterACancelledRender() =
         runTest(timeout = TIMEOUT) {
             // Load the bundle first so the timeout below interrupts the render itself.
-            renderer.render(sampleInvoice(), KSEF_NUMBER)
+            renderer.render(sampleInvoice(), KsefPdfDetails(KSEF_NUMBER))
             val cancelled =
                 withContext(Dispatchers.Default) {
                     withTimeoutOrNull(100.milliseconds) {
-                        renderer.render(sampleInvoice(), KSEF_NUMBER)
+                        renderer.render(sampleInvoice(), KsefPdfDetails(KSEF_NUMBER))
                     }
                 }
             assertNull(cancelled)
 
-            val pdf = renderer.render(sampleInvoice(), KSEF_NUMBER)
+            val pdf = renderer.render(sampleInvoice(), KsefPdfDetails(KSEF_NUMBER))
 
             assertEquals("%PDF-", pdf.copyOfRange(0, 5).decodeToString())
         }
@@ -121,6 +147,7 @@ class JvmKsefWebPdfRendererTest {
 
     private companion object {
         const val KSEF_NUMBER = "5265877635-20250808-9231003CA67B-BE"
+        const val QR_HEADER = "Sprawdź, czy Twoja faktura znajduje się w KSeF!"
         val TIMEOUT = 60.seconds
     }
 }

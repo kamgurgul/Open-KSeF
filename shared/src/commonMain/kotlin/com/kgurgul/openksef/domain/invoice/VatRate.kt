@@ -70,6 +70,15 @@ enum class VatRate(val code: String, val percent: Int) {
     val requiresReverseCharge: Boolean
         get() = this == NOT_SUBJECT_EU_SERVICES || this == DOMESTIC_REVERSE_CHARGE
 
+    /**
+     * True for the intra-community transactions of art. 97 ust. 10 pkt 2 and 3 of the VAT Act (an
+     * intra-community supply of goods, and art. 28b services for an EU taxpayer), on which the
+     * seller is identified by its VAT-UE number: the NIP with the `PL` prefix
+     * (`Podmiot1/PrefiksPodatnika`).
+     */
+    val requiresSellerEuVatPrefix: Boolean
+        get() = this == ZERO_INTRA_EU || this == NOT_SUBJECT_EU_SERVICES
+
     companion object {
         val DEFAULT = RATE_23
 

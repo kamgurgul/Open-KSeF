@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.domain.invoice.BankAccount
+import com.kgurgul.openksef.domain.invoice.Regon
 import com.kgurgul.openksef.domain.invoice.SellerConfig
 import com.kgurgul.openksef.domain.observable.SellerConfigObservable
 import com.kgurgul.openksef.domain.observe
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.error_bank_account_invalid
+import openksef.shared.generated.resources.error_regon_invalid
 import openksef.shared.generated.resources.error_swift_invalid
 
 data class SellerConfigUiState(
@@ -44,8 +46,11 @@ data class SellerConfigUiState(
     val bankAccount: String = "",
     val bankSwift: String = "",
     val bankName: String = "",
+    val placeOfIssue: String = "",
+    val regon: String = "",
     val bankAccountError: UiText? = null,
     val bankSwiftError: UiText? = null,
+    val regonError: UiText? = null,
 )
 
 sealed interface SellerConfigEvent {
@@ -70,8 +75,11 @@ class SellerConfigViewModel(
                     bankAccount = edits.bankAccount ?: config?.bankAccount ?: "",
                     bankSwift = edits.bankSwift ?: config?.bankSwift ?: "",
                     bankName = edits.bankName ?: config?.bankName ?: "",
+                    placeOfIssue = edits.placeOfIssue ?: config?.placeOfIssue ?: "",
+                    regon = edits.regon ?: config?.regon ?: "",
                     bankAccountError = errors.bankAccount,
                     bankSwiftError = errors.bankSwift,
+                    regonError = errors.regon,
                 )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SellerConfigUiState())
@@ -101,6 +109,15 @@ class SellerConfigViewModel(
         edits.update { it.copy(bankName = bankName) }
     }
 
+    fun onPlaceOfIssueChanged(placeOfIssue: String) {
+        edits.update { it.copy(placeOfIssue = placeOfIssue) }
+    }
+
+    fun onRegonChanged(regon: String) {
+        edits.update { it.copy(regon = regon) }
+        errors.update { it.copy(regon = null) }
+    }
+
     fun onSaveClicked() {
         val state = uiState.value
         val validation =
@@ -114,6 +131,10 @@ class SellerConfigViewModel(
                     UiText.Resource(Res.string.error_swift_invalid).takeIf {
                         state.bankSwift.isNotBlank() && !BankAccount.isValidSwift(state.bankSwift)
                     },
+                regon =
+                    UiText.Resource(Res.string.error_regon_invalid).takeIf {
+                        state.regon.isNotBlank() && !Regon.isValid(state.regon)
+                    },
             )
         errors.value = validation
         if (validation.hasAny) return
@@ -126,6 +147,8 @@ class SellerConfigViewModel(
                     bankAccount = state.bankAccount.trim(),
                     bankSwift = BankAccount.normalizeSwift(state.bankSwift),
                     bankName = state.bankName.trim(),
+                    placeOfIssue = state.placeOfIssue.trim(),
+                    regon = Regon.normalize(state.regon),
                 )
             )
             eventChannel.send(SellerConfigEvent.Saved)
@@ -138,10 +161,16 @@ class SellerConfigViewModel(
         val bankAccount: String? = null,
         val bankSwift: String? = null,
         val bankName: String? = null,
+        val placeOfIssue: String? = null,
+        val regon: String? = null,
     )
 
-    private data class Errors(val bankAccount: UiText? = null, val bankSwift: UiText? = null) {
+    private data class Errors(
+        val bankAccount: UiText? = null,
+        val bankSwift: UiText? = null,
+        val regon: UiText? = null,
+    ) {
         val hasAny: Boolean
-            get() = bankAccount != null || bankSwift != null
+            get() = bankAccount != null || bankSwift != null || regon != null
     }
 }

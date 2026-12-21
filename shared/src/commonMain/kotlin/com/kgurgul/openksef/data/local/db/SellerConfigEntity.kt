@@ -33,6 +33,9 @@ data class SellerConfigEntity(
     @ColumnInfo(defaultValue = "") val bankAccount: String,
     @ColumnInfo(defaultValue = "") val bankSwift: String,
     @ColumnInfo(defaultValue = "") val bankName: String,
+    // Added in database version 3.
+    @ColumnInfo(defaultValue = "") val placeOfIssue: String,
+    @ColumnInfo(defaultValue = "") val regon: String,
 ) {
     companion object {
         const val SINGLE_ROW_ID = 0

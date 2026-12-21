@@ -18,8 +18,10 @@ package com.kgurgul.openksef.domain.invoice
 
 import com.kgurgul.openksef.domain.money.Money
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class InvoiceBuilderTest {
 
@@ -223,6 +225,14 @@ class InvoiceBuilderTest {
             "</Podmiot2>",
         )
         assertFalse(xml.contains("<NIP>6388047V</NIP>"))
+        // An art. 28b service for an EU taxpayer identifies the seller by its PL VAT-UE number.
+        assertInOrder(
+            xml,
+            "<Podmiot1>",
+            "<PrefiksPodatnika>PL</PrefiksPodatnika>",
+            "<DaneIdentyfikacyjne>",
+            "<NIP>1111111111</NIP>",
+        )
         assertTrue(xml.contains("<P_12>np II</P_12>"))
         assertTrue(xml.contains("<P_13_9>307.10</P_13_9>"))
         assertTrue(xml.contains("<P_15>307.10</P_15>"))
@@ -362,6 +372,155 @@ class InvoiceBuilderTest {
         assertTrue(xml.contains("<NazwaBanku>A&amp;B</NazwaBanku>"))
     }
 
+    @Test
+    fun buildXml_intraEuSupplyOfGoods_addsSellerPlPrefix() {
+        val xml =
+            InvoiceBuilder.buildXml(invoice(listOf(line("Goods", VatRate.ZERO_INTRA_EU, 100))))
+
+        assertInOrder(xml, "<Podmiot1>", "<PrefiksPodatnika>PL</PrefiksPodatnika>", "<NIP>")
+    }
+
+    @Test
+    fun buildXml_domesticAndExportRates_omitSellerPrefix() {
+        val xml =
+            InvoiceBuilder.buildXml(
+                invoice(
+                    listOf(
+                        line("Service", VatRate.RATE_23, 100),
+                        line("Export", VatRate.ZERO_EXPORT, 100),
+                        line("Abroad", VatRate.NOT_SUBJECT_ABROAD, 100),
+                    )
+                )
+            )
+
+        assertFalse(xml.contains("<PrefiksPodatnika>"), xml)
+    }
+
+    @Test
+    fun buildXml_multiLineAddresses_splitIntoAdresL1AndAdresL2() {
+        val data =
+            invoice(listOf(line("Service", VatRate.RATE_23, 100)))
+                .copy(
+                    sellerAddress = "ul. Jana Dzierżona 8\n33-170 Tuchów",
+                    buyerTaxId = BuyerTaxId.EuVat(countryCode = "IE", number = "6388047V"),
+                    buyerAddress = " Barrow Street \r\n\n 4 Dublin \nIreland\n",
+                )
+
+        val xml = InvoiceBuilder.buildXml(data)
+
+        assertInOrder(
+            xml,
+            "<Podmiot1>",
+            "<KodKraju>PL</KodKraju>",
+            "<AdresL1>ul. Jana Dzierżona 8</AdresL1>",
+            "<AdresL2>33-170 Tuchów</AdresL2>",
+            "</Adres>",
+            "<Podmiot2>",
+            "<KodKraju>IE</KodKraju>",
+            "<AdresL1>Barrow Street</AdresL1>",
+            "<AdresL2>4 Dublin, Ireland</AdresL2>",
+            "</Adres>",
+        )
+    }
+
+    @Test
+    fun buildXml_singleLineAddress_omitsAdresL2() {
+        val xml = InvoiceBuilder.buildXml(invoice(listOf(line("Service", VatRate.RATE_23, 100))))
+
+        assertTrue(xml.contains("<AdresL1>ul. Testowa 1</AdresL1>"), xml)
+        assertFalse(xml.contains("<AdresL2>"), xml)
+    }
+
+    @Test
+    fun buildXml_placeOfIssue_writesP1MBetweenP1AndP2() {
+        val data =
+            invoice(listOf(line("Service", VatRate.RATE_23, 100))).copy(placeOfIssue = " Tuchów ")
+
+        val xml = InvoiceBuilder.buildXml(data)
+
+        assertInOrder(xml, "<P_1>2024-02-01</P_1>", "<P_1M>Tuchów</P_1M>", "<P_2>")
+    }
+
+    @Test
+    fun buildXml_noPlaceOfIssue_omitsP1M() {
+        val xml = InvoiceBuilder.buildXml(invoice(listOf(line("Service", VatRate.RATE_23, 100))))
+
+        assertFalse(xml.contains("<P_1M>"), xml)
+    }
+
+    @Test
+    fun buildXml_sellerRegon_writesFooterRegisterAfterFa() {
+        val data =
+            invoice(listOf(line("Service", VatRate.RATE_23, 100)))
+                .copy(sellerName = "Kowalski & Syn", sellerRegon = "364915157")
+
+        val xml = InvoiceBuilder.buildXml(data)
+
+        assertInOrder(
+            xml,
+            "</Fa>",
+            "<Stopka>",
+            "<Rejestry>",
+            "<PelnaNazwa>Kowalski &amp; Syn</PelnaNazwa>",
+            "<REGON>364915157</REGON>",
+            "</Rejestry>",
+            "</Stopka>",
+            "</Faktura>",
+        )
+    }
+
+    @Test
+    fun buildXml_noSellerRegon_omitsFooter() {
+        val xml = InvoiceBuilder.buildXml(invoice(listOf(line("Service", VatRate.RATE_23, 100))))
+
+        assertFalse(xml.contains("<Stopka>"), xml)
+    }
+
+    @Test
+    fun buildXml_writesTheGenerationTimeInUtcSeconds() {
+        val xml =
+            InvoiceBuilder.buildXml(
+                invoice(listOf(line("Service", VatRate.RATE_23, 100))),
+                createdAt = Instant.parse("2026-12-21T09:15:30.987Z"),
+            )
+
+        assertTrue(
+            xml.contains("<DataWytworzeniaFa>2026-12-21T09:15:30Z</DataWytworzeniaFa>"),
+            xml,
+        )
+    }
+
+    @Test
+    fun buildXml_quantity_writesOnlyTheFractionDigitsItNeeds() {
+        val xml =
+            InvoiceBuilder.buildXml(
+                invoice(
+                    listOf(
+                        line("A", VatRate.RATE_23, 100, quantity = 1.0),
+                        line("B", VatRate.RATE_23, 100, quantity = 69.0),
+                        line("C", VatRate.RATE_23, 100, quantity = 2.5),
+                        line("D", VatRate.RATE_23, 100, quantity = 1.0 / 3),
+                    )
+                )
+            )
+
+        assertInOrder(
+            xml,
+            "<P_8B>1</P_8B>",
+            "<P_8B>69</P_8B>",
+            "<P_8B>2.5</P_8B>",
+            "<P_8B>0.333333</P_8B>",
+        )
+    }
+
+    @Test
+    fun formatQuantity_handlesRoundingAndSign() {
+        assertEquals("0", InvoiceBuilder.formatQuantity(0.0000001))
+        assertEquals("1", InvoiceBuilder.formatQuantity(0.9999999))
+        assertEquals("-1.25", InvoiceBuilder.formatQuantity(-1.25))
+        assertEquals("1000000", InvoiceBuilder.formatQuantity(1_000_000.0))
+    }
+
     private fun invoice(items: List<InvoiceLineItem>) =
         InvoiceData(
             invoiceNumber = "FV/2024/002",
@@ -374,11 +533,16 @@ class InvoiceBuilderTest {
             items = items,
         )
 
-    private fun line(description: String, rate: VatRate, net: Long): InvoiceLineItem {
+    private fun line(
+        description: String,
+        rate: VatRate,
+        net: Long,
+        quantity: Double = 1.0,
+    ): InvoiceLineItem {
         val netValue = Money.fromMajorUnits(net)
         return InvoiceLineItem(
             description = description,
-            quantity = 1.0,
+            quantity = quantity,
             unitPrice = netValue,
             vatRate = rate,
             netValue = netValue,

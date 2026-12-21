@@ -37,7 +37,7 @@ class AndroidKsefWebPdfRenderer(private val context: Context) : KsefWebPdfRender
     override val isSupported: Boolean = true
 
     @SuppressLint("SetJavaScriptEnabled")
-    override suspend fun render(invoiceXml: String, ksefReferenceNumber: String): ByteArray {
+    override suspend fun render(invoiceXml: String, details: KsefPdfDetails): ByteArray {
         val html = KsefPdfHtml.build()
         return withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { cont ->
@@ -85,11 +85,8 @@ class AndroidKsefWebPdfRenderer(private val context: Context) : KsefWebPdfRender
                             object : WebViewClient() {
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     view.evaluateJavascript(GLUE_JS, null)
-                                    val script =
-                                        "window.__ksefGenerate(" +
-                                            "${jsStringLiteral(invoiceXml)}," +
-                                            "${jsStringLiteral(ksefReferenceNumber)},null);"
-                                    view.evaluateJavascript(script, null)
+                                    val script = KsefPdfHtml.generateCall(invoiceXml, details)
+                                    view.evaluateJavascript("$script;", null)
                                 }
                             }
                     }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kgurgul.openksef.common.ObserveAsEvents
@@ -43,10 +44,13 @@ import com.kgurgul.openksef.ui.components.BackNavigationIconButton
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
 import openksef.shared.generated.resources.Res
+import openksef.shared.generated.resources.address_hint
 import openksef.shared.generated.resources.bank_account_number
 import openksef.shared.generated.resources.bank_account_section
 import openksef.shared.generated.resources.bank_name
 import openksef.shared.generated.resources.bank_swift
+import openksef.shared.generated.resources.place_of_issue
+import openksef.shared.generated.resources.regon
 import openksef.shared.generated.resources.seller_config_address
 import openksef.shared.generated.resources.seller_config_name
 import openksef.shared.generated.resources.seller_config_save
@@ -74,6 +78,8 @@ fun SellerConfigScreen(viewModel: SellerConfigViewModel, onNavigateBack: () -> U
         onBankAccountChanged = viewModel::onBankAccountChanged,
         onBankSwiftChanged = viewModel::onBankSwiftChanged,
         onBankNameChanged = viewModel::onBankNameChanged,
+        onPlaceOfIssueChanged = viewModel::onPlaceOfIssueChanged,
+        onRegonChanged = viewModel::onRegonChanged,
         onSaveClicked = viewModel::onSaveClicked,
         snackbarHostState = snackbarHostState,
     )
@@ -88,6 +94,8 @@ fun SellerConfigScreen(
     onBankAccountChanged: (String) -> Unit,
     onBankSwiftChanged: (String) -> Unit,
     onBankNameChanged: (String) -> Unit,
+    onPlaceOfIssueChanged: (String) -> Unit,
+    onRegonChanged: (String) -> Unit,
     onSaveClicked: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -119,6 +127,26 @@ fun SellerConfigScreen(
                 value = uiState.address,
                 onValueChange = onAddressChanged,
                 label = { Text(stringResource(Res.string.seller_config_address)) },
+                supportingText = { Text(stringResource(Res.string.address_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = uiState.placeOfIssue,
+                onValueChange = onPlaceOfIssueChanged,
+                label = { Text(stringResource(Res.string.place_of_issue)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = uiState.regon,
+                onValueChange = onRegonChanged,
+                label = { Text(stringResource(Res.string.regon)) },
+                isError = uiState.regonError != null,
+                supportingText = uiState.regonError?.let { { Text(it.asString()) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(24.dp))

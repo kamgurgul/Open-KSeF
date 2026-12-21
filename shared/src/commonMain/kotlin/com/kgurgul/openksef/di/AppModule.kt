@@ -140,7 +140,9 @@ val appModule = module {
     viewModelOf(::MainViewModel)
     viewModel { params -> LoginViewModel(params.get(), get(), get(), get(), get(), get(), get()) }
     viewModelOf(::InvoiceListViewModel)
-    viewModel { params -> InvoiceDetailViewModel(params.get(), get(), get(), get(), get()) }
+    viewModel { params ->
+        InvoiceDetailViewModel(params.get(), get(), get(), get(), get(), get())
+    }
     viewModelOf(::SendInvoiceViewModel)
     viewModelOf(::SellerConfigViewModel)
     viewModelOf(::SettingsViewModel)

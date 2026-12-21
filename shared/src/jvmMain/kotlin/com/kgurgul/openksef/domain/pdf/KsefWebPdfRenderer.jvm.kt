@@ -45,14 +45,14 @@ class JvmKsefWebPdfRenderer(private val zone: ZoneId = ZoneId.systemDefault()) :
     private val mutex = Mutex()
     private var runtime: QuickJs? = null
 
-    override suspend fun render(invoiceXml: String, ksefReferenceNumber: String): ByteArray =
+    override suspend fun render(invoiceXml: String, details: KsefPdfDetails): ByteArray =
         mutex.withLock {
             withContext(dispatcher) {
                 val js = runtime ?: createRuntime().also { runtime = it }
                 val base64 =
                     try {
                         js.evaluate<String>(
-                            renderScript(invoiceXml, ksefReferenceNumber),
+                            renderScript(invoiceXml, details),
                             RENDER_FILE,
                         )
                     } catch (e: QuickJsInterruptedException) {
@@ -92,13 +92,12 @@ class JvmKsefWebPdfRenderer(private val zone: ZoneId = ZoneId.systemDefault()) :
         runtime = null
     }
 
-    private fun renderScript(invoiceXml: String, ksefReferenceNumber: String): String =
+    private fun renderScript(invoiceXml: String, details: KsefPdfDetails): String =
         """
         await new Promise((resolve, reject) => {
             window.__ksefResult = resolve;
             window.__ksefError = (message) => reject(new Error(message));
-            window.__ksefGenerate(
-                ${jsStringLiteral(invoiceXml)}, ${jsStringLiteral(ksefReferenceNumber)}, null);
+            ${KsefPdfHtml.generateCall(invoiceXml, details)};
         })
         """
 

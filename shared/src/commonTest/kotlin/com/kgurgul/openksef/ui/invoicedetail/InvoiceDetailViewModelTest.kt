@@ -22,11 +22,14 @@ import com.kgurgul.openksef.data.remote.KsefApi
 import com.kgurgul.openksef.data.remote.KsefAuthenticator
 import com.kgurgul.openksef.data.remote.KsefCrypto
 import com.kgurgul.openksef.data.repository.KsefRepository
+import com.kgurgul.openksef.domain.model.KsefEnvironment
 import com.kgurgul.openksef.domain.pdf.InvoicePdfExporter
 import com.kgurgul.openksef.domain.pdf.InvoicePdfSharer
+import com.kgurgul.openksef.domain.pdf.KsefPdfDetails
 import com.kgurgul.openksef.domain.pdf.KsefWebPdfRenderer
 import com.kgurgul.openksef.domain.pdf.PdfExportResult
 import com.kgurgul.openksef.domain.result.GetInvoiceInteractor
+import com.kgurgul.openksef.domain.result.GetSessionEnvironmentInteractor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -201,6 +204,53 @@ class InvoiceDetailViewModelTest {
     }
 
     @Test
+    fun load_render_passesKsefNumberDateAndVerificationLinkOfTheSessionEnvironment() = runTest {
+        val renderer = FakeKsefWebPdfRenderer(isSupported = true, result = byteArrayOf(1))
+        val viewModel =
+            createViewModel(
+                ksefRef = KSEF_NUMBER,
+                responseStatus = HttpStatusCode.OK,
+                responseBody = INVOICE_XML,
+                webRenderer = renderer,
+                environment = KsefEnvironment.PRODUCTION,
+            )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.uiState.first { it.pdfBytes != null }
+
+        val details = renderer.renderedDetails.single()
+        assertEquals(KSEF_NUMBER, details.ksefNumber)
+        assertEquals("23.10.2026", details.ksefNumberDate)
+        assertEquals(
+            KsefPdfDetails.verificationLink(KsefEnvironment.PRODUCTION, INVOICE_XML),
+            details.verificationLink,
+        )
+        assertTrue(
+            details.verificationLink
+                .orEmpty()
+                .startsWith("https://qr.ksef.mf.gov.pl/invoice/1111111111/21-10-2026/"),
+            details.verificationLink,
+        )
+    }
+
+    @Test
+    fun load_render_documentWithoutSellerNip_rendersWithoutVerificationLink() = runTest {
+        val renderer = FakeKsefWebPdfRenderer(isSupported = true, result = byteArrayOf(1))
+        val viewModel =
+            createViewModel(
+                ksefRef = "KSEF-1",
+                responseStatus = HttpStatusCode.OK,
+                responseBody = "<Faktura/>",
+                webRenderer = renderer,
+            )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.uiState.first { it.pdfBytes != null }
+
+        assertEquals(KsefPdfDetails(ksefNumber = "KSEF-1"), renderer.renderedDetails.single())
+    }
+
+    @Test
     fun load_renderFailure_setsPdfErrorAndEmitsEvent() = runTest {
         val viewModel =
             createViewModel(
@@ -300,6 +350,7 @@ class InvoiceDetailViewModelTest {
         exporter: InvoicePdfExporter = FakeInvoicePdfExporter(),
         webRenderer: KsefWebPdfRenderer = FakeKsefWebPdfRenderer(isSupported = false),
         sharer: InvoicePdfSharer = FakeInvoicePdfSharer(),
+        environment: KsefEnvironment = KsefEnvironment.TEST,
     ): InvoiceDetailViewModel {
         val engine = MockEngine { _ ->
             respond(
@@ -322,7 +373,10 @@ class InvoiceDetailViewModelTest {
                 defaultRequest { contentType(ContentType.Application.Json) }
                 expectSuccess = true
             }
-        val sessionHolder = SessionHolder().apply { update(accessToken = "test-token") }
+        val sessionHolder =
+            SessionHolder().apply {
+                update(accessToken = "test-token", baseUrl = environment.baseUrl)
+            }
         val api = KsefApi(client)
         val crypto =
             object : KsefCrypto {
@@ -334,9 +388,16 @@ class InvoiceDetailViewModelTest {
             }
         val repository =
             KsefRepository(api, sessionHolder, crypto, KsefAuthenticator(client, crypto))
-        val getInvoiceInteractor =
-            GetInvoiceInteractor(TestDispatchersProvider(testDispatcher), repository)
-        return InvoiceDetailViewModel(ksefRef, getInvoiceInteractor, exporter, webRenderer, sharer)
+        val dispatchers = TestDispatchersProvider(testDispatcher)
+        return InvoiceDetailViewModel(
+            ksefReferenceNumber = ksefRef,
+            getInvoiceInteractor = GetInvoiceInteractor(dispatchers, repository),
+            getSessionEnvironmentInteractor =
+                GetSessionEnvironmentInteractor(dispatchers, sessionHolder),
+            pdfExporter = exporter,
+            webPdfRenderer = webRenderer,
+            pdfSharer = sharer,
+        )
     }
 
     private class FakeInvoicePdfExporter(
@@ -354,7 +415,10 @@ class InvoiceDetailViewModelTest {
         private val result: ByteArray = ByteArray(0),
         private val error: Throwable? = null,
     ) : KsefWebPdfRenderer {
-        override suspend fun render(invoiceXml: String, ksefReferenceNumber: String): ByteArray {
+        val renderedDetails = mutableListOf<KsefPdfDetails>()
+
+        override suspend fun render(invoiceXml: String, details: KsefPdfDetails): ByteArray {
+            renderedDetails += details
             error?.let { throw it }
             return result
         }
@@ -367,5 +431,14 @@ class InvoiceDetailViewModelTest {
             pdfBytes: ByteArray,
             ksefReferenceNumber: String,
         ): PdfExportResult = result
+    }
+
+    private companion object {
+        const val KSEF_NUMBER = "1111111111-20261023-A0CB4D400000-EE"
+
+        const val INVOICE_XML =
+            """<Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">""" +
+                "<Podmiot1><DaneIdentyfikacyjne><NIP>1111111111</NIP></DaneIdentyfikacyjne>" +
+                "</Podmiot1><Fa><P_1>2026-10-21</P_1></Fa></Faktura>"
     }
 }

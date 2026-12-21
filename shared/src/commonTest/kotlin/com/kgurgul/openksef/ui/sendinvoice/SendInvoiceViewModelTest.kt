@@ -483,6 +483,7 @@ class SendInvoiceViewModelTest {
 
         assertTrue(state.isSent, "Expected isSent, errors: ${state.validationErrors}")
         val xml = assertNotNull(sentXml)
+        assertTrue(xml.contains("<PrefiksPodatnika>PL</PrefiksPodatnika>"), xml)
         assertTrue(xml.contains("<KodUE>IE</KodUE>"), xml)
         assertTrue(xml.contains("<NrVatUE>6388047V</NrVatUE>"), xml)
         assertTrue(xml.contains("<KodKraju>IE</KodKraju>"), xml)
@@ -659,6 +660,120 @@ class SendInvoiceViewModelTest {
         assertEquals(VatRate.NOT_SUBJECT_EU_SERVICES, state.items[0].vatRate)
         assertEquals(Money.fromMajorUnits(100), state.items[0].grossValue)
         assertTrue(state.isReverseChargeRequired)
+    }
+
+    @Test
+    fun initialState_prefillsPlaceOfIssueAndRegonFromSellerConfig() = runTest {
+        val viewModel =
+            createViewModel(SELLER_WITH_BANK.copy(placeOfIssue = "Tuchów", regon = "364915157"))
+        collectUiState(viewModel)
+
+        val state = viewModel.uiState.value
+        assertEquals("Tuchów", state.placeOfIssue)
+        assertEquals("364915157", state.sellerRegon)
+    }
+
+    @Test
+    fun send_placeOfIssueAndRegon_writesP1MAndFooterRegister() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK.copy(placeOfIssue = "Tuchów"))
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onPlaceOfIssueChanged("Kraków")
+        viewModel.onSellerRegonChanged("364-915-157")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.send()
+        val state = viewModel.uiState.first { it.isSent || it.error != null }
+
+        assertTrue(state.isSent, "Expected isSent, errors: ${state.validationErrors}")
+        val xml = assertNotNull(sentXml)
+        assertTrue(xml.contains("<P_1M>Kraków</P_1M>"), xml)
+        assertTrue(xml.contains("<PelnaNazwa>ACME Sp. z o.o.</PelnaNazwa>"), xml)
+        assertTrue(xml.contains("<REGON>364915157</REGON>"), xml)
+        // A domestic 23% invoice does not need the seller's VAT-UE prefix.
+        assertFalse(xml.contains("<PrefiksPodatnika>"), xml)
+    }
+
+    @Test
+    fun send_invalidRegon_setsValidationErrorAndSkipsSending() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onSellerRegonChanged("123456784")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.send()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(
+            viewModel.uiState.value.validationErrors.containsKey(
+                SendInvoiceViewModel.FIELD_SELLER_REGON
+            )
+        )
+        assertNull(sentXml)
+
+        viewModel.onSellerRegonChanged("123456785")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(
+            viewModel.uiState.value.validationErrors.containsKey(
+                SendInvoiceViewModel.FIELD_SELLER_REGON
+            )
+        )
+    }
+
+    @Test
+    fun updateItem_commaDecimalQuantity_calculatesValues() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+
+        viewModel.updateItem(
+            0,
+            InvoiceLineItemUi(description = "Usługa", quantity = "1,5", unitPrice = "100"),
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val item = viewModel.uiState.value.items[0]
+        assertEquals(Money.fromMajorUnits(150), item.netValue)
+        assertEquals(Money.fromMajorUnits(184, 50), item.grossValue)
+    }
+
+    @Test
+    fun send_commaDecimalQuantity_writesDotDecimalQuantity() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.updateItem(
+            0,
+            InvoiceLineItemUi(description = "Usługa", quantity = "69,5", unitPrice = "140"),
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.send()
+        viewModel.uiState.first { it.isSent || it.error != null }
+
+        val xml = assertNotNull(sentXml)
+        assertTrue(xml.contains("<P_8B>69.5</P_8B>"), xml)
+        assertTrue(xml.contains("<P_11>9730.00</P_11>"), xml)
+    }
+
+    @Test
+    fun send_invalidQuantity_setsItemsErrorAndSkipsSending() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.updateItem(
+            0,
+            InvoiceLineItemUi(description = "Usługa", quantity = "abc", unitPrice = "100"),
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.send()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(
+            viewModel.uiState.value.validationErrors.containsKey(SendInvoiceViewModel.FIELD_ITEMS)
+        )
+        assertNull(sentXml)
     }
 
     /** Fills a valid domestic invoice: one 23% item of 100 net. */

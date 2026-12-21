@@ -19,10 +19,15 @@ package com.kgurgul.openksef.domain.model
 import com.kgurgul.openksef.common.Constants.DEFAULT_CURRENCY_CODE
 import com.kgurgul.openksef.domain.money.Money
 
-enum class KsefEnvironment(val baseUrl: String) {
-    TEST("https://api-test.ksef.mf.gov.pl/v2"),
-    DEMO("https://api-demo.ksef.mf.gov.pl/v2"),
-    PRODUCTION("https://api.ksef.mf.gov.pl/v2"),
+/**
+ * @property baseUrl The KSeF API root.
+ * @property verificationBaseUrl The root of the invoice verification links encoded in the QR codes
+ *   printed on invoice visualizations.
+ */
+enum class KsefEnvironment(val baseUrl: String, val verificationBaseUrl: String) {
+    TEST("https://api-test.ksef.mf.gov.pl/v2", "https://qr-test.ksef.mf.gov.pl"),
+    DEMO("https://api-demo.ksef.mf.gov.pl/v2", "https://qr-demo.ksef.mf.gov.pl"),
+    PRODUCTION("https://api.ksef.mf.gov.pl/v2", "https://qr.ksef.mf.gov.pl"),
 }
 
 data class SessionInfo(val accessToken: String, val referenceNumber: String, val nip: String)

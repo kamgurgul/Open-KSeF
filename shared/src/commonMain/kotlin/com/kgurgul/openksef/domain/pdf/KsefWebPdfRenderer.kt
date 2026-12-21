@@ -35,8 +35,11 @@ interface KsefWebPdfRenderer {
     /** Whether the official web-based renderer is available on the current platform. */
     val isSupported: Boolean
 
-    /** Generates a PDF for [invoiceXml] and returns its raw bytes. Throws on failure. */
-    suspend fun render(invoiceXml: String, ksefReferenceNumber: String): ByteArray
+    /**
+     * Generates a PDF for [invoiceXml], with the KSeF number, the verification QR code and the
+     * number's assignment date from [details], and returns its raw bytes. Throws on failure.
+     */
+    suspend fun render(invoiceXml: String, details: KsefPdfDetails): ByteArray
 }
 
 /** Returns the platform-default [KsefWebPdfRenderer]. */
@@ -46,10 +49,11 @@ expect fun defaultKsefWebPdfRenderer(): KsefWebPdfRenderer
  * Builds the self-contained HTML document that hosts the official JS bundle inside a web view.
  *
  * The bundle exposes the UMD global `window["ksef-fe-invoice-converter"]`. The injected
- * `window.__ksefGenerate(xml, nrKSeF, qrCode)` bridge ([BRIDGE_JS]) calls `generateInvoice(...)`
- * and forwards the resulting base64 PDF (or an error) to platform-defined `window.__ksefResult` /
- * `window.__ksefError` callbacks. Each platform installs those two callbacks before invoking
- * `__ksefGenerate`. Desktop evaluates [bundleJs] and [BRIDGE_JS] directly instead of the HTML page.
+ * `window.__ksefGenerate(xml, nrKSeF, qrCode, acDate)` bridge ([BRIDGE_JS]) calls
+ * `generateInvoice(...)` and forwards the resulting base64 PDF (or an error) to platform-defined
+ * `window.__ksefResult` / `window.__ksefError` callbacks. Each platform installs those two
+ * callbacks before evaluating [generateCall]. Desktop evaluates [bundleJs] and [BRIDGE_JS] directly
+ * instead of the HTML page.
  */
 internal object KsefPdfHtml {
 
@@ -80,9 +84,17 @@ internal object KsefPdfHtml {
         return html
     }
 
+    /** The JS expression that renders [invoiceXml] through [BRIDGE_JS]. */
+    fun generateCall(invoiceXml: String, details: KsefPdfDetails): String =
+        "window.__ksefGenerate(" +
+            "${jsStringLiteral(invoiceXml)}, " +
+            "${jsStringLiteral(details.ksefNumber)}, " +
+            "${details.verificationLink?.let(::jsStringLiteral) ?: "null"}, " +
+            "${details.ksefNumberDate?.let(::jsStringLiteral) ?: "null"})"
+
     const val BRIDGE_JS =
         """
-        window.__ksefGenerate = function (xml, nrKSeF, qrCode) {
+        window.__ksefGenerate = function (xml, nrKSeF, qrCode, acDate) {
             try {
                 var lib = window["ksef-fe-invoice-converter"];
                 if (!lib || typeof lib.generateInvoice !== "function") {
@@ -92,6 +104,7 @@ internal object KsefPdfHtml {
                 var file = new File([xml], "invoice.xml", { type: "application/xml" });
                 var data = { nrKSeF: nrKSeF || "" };
                 if (qrCode) { data.qrCode = qrCode; }
+                if (acDate) { data.acDate = acDate; }
                 lib.generateInvoice(file, data, "base64")
                     .then(function (b64) { window.__ksefResult(b64); })
                     .catch(function (e) { window.__ksefError(String((e && e.message) || e)); });

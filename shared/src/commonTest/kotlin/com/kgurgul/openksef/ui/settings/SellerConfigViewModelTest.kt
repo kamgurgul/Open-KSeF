@@ -174,6 +174,61 @@ class SellerConfigViewModelTest {
         assertNull(viewModel.uiState.value.bankAccountError)
     }
 
+    @Test
+    fun uiState_prefillsPlaceOfIssueAndRegon() = runTest {
+        val repository =
+            FakeSellerConfigRepository(
+                SellerConfig(name = "ACME", placeOfIssue = "Tuchów", regon = "364915157")
+            )
+        val viewModel = createViewModel(repository)
+
+        val state = viewModel.uiState.first { it.name.isNotEmpty() }
+
+        assertEquals("Tuchów", state.placeOfIssue)
+        assertEquals("364915157", state.regon)
+    }
+
+    @Test
+    fun onSaveClicked_persistsTrimmedPlaceOfIssueAndNormalizedRegon() = runTest {
+        val repository = FakeSellerConfigRepository()
+        val viewModel = createViewModel(repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onNameChanged("ACME")
+        viewModel.onPlaceOfIssueChanged(" Tuchów ")
+        viewModel.onRegonChanged(" 364-915-157 ")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onSaveClicked()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val saved = repository.config.first()
+        assertEquals("Tuchów", saved?.placeOfIssue)
+        assertEquals("364915157", saved?.regon)
+        assertEquals(SellerConfigEvent.Saved, viewModel.events.first())
+    }
+
+    @Test
+    fun onSaveClicked_invalidRegon_setsErrorAndSkipsSaving() = runTest {
+        val repository = FakeSellerConfigRepository()
+        val viewModel = createViewModel(repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onRegonChanged("123456784")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onSaveClicked()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.regonError)
+        assertNull(repository.config.first())
+
+        viewModel.onRegonChanged("123456785")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.regonError)
+    }
+
     private fun createViewModel(repository: SellerConfigRepository): SellerConfigViewModel {
         val dispatchers = TestDispatchersProvider(testDispatcher)
         return SellerConfigViewModel(

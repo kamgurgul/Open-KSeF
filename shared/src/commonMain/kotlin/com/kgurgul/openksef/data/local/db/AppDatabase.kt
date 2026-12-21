@@ -29,9 +29,10 @@ const val DATABASE_FILE_NAME = "openksef.db"
 
 @Database(
     entities = [InvoiceTemplateEntity::class, SellerConfigEntity::class],
-    version = 2,
+    version = 3,
     // 1 -> 2: seller bank account and EU buyer identification of templates.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2 -> 3: seller place of issue and REGON.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(InvoiceTemplateItemConverter::class)
 @ConstructedBy(AppDatabaseConstructor::class)
