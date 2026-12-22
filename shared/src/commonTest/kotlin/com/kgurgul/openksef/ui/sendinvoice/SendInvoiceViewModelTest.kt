@@ -54,7 +54,6 @@ import io.ktor.http.contentType
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -75,7 +74,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
@@ -874,7 +873,7 @@ class SendInvoiceViewModelTest {
 
     @Test
     fun initialState_suggestsTheNextNumberOfTheCurrentMonth() = runTest {
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
         val month = "${today.month.number}/${today.year}"
         issuedInvoiceNumbers = listOf("1/$month", "2/$month", "FV/1/$month")
 
@@ -962,7 +961,6 @@ class SendInvoiceViewModelTest {
         uiState.first { it.invoiceNumberSuggestion?.number != previous }.invoiceNumber
 
     /** Recovers the invoice XML from a send request; the fake crypto leaves it unencrypted. */
-    @OptIn(ExperimentalEncodingApi::class)
     private fun decodeSentInvoice(requestBody: String): String {
         val content =
             Json.parseToJsonElement(requestBody)

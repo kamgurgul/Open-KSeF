@@ -19,7 +19,6 @@ package com.kgurgul.openksef.ui.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -75,7 +74,6 @@ private val iosVeilSpring: FiniteAnimationSpec<Color> =
 // like iOS 26 transitions: they start fast, decelerate into place, and when a navigation interrupts
 // another one they continue from where the screens are instead of restarting.
 
-@OptIn(ExperimentalAnimationApi::class)
 actual fun <T : Any> screenTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
     ContentTransform(
@@ -88,7 +86,6 @@ actual fun <T : Any> screenTransitionSpec():
     )
 }
 
-@OptIn(ExperimentalAnimationApi::class)
 actual fun <T : Any> screenPopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
     ContentTransform(
@@ -102,7 +99,6 @@ actual fun <T : Any> screenPopTransitionSpec():
 }
 
 /** Stays linear on purpose: its progress is the back swipe and tracks the finger one to one. */
-@OptIn(ExperimentalAnimationApi::class)
 actual fun <T : Any> screenPredictivePopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.(swipeEdge: Int) -> ContentTransform = { edge ->
     val towards = if (edge == EDGE_LEFT) SlideDirection.Right else SlideDirection.Left

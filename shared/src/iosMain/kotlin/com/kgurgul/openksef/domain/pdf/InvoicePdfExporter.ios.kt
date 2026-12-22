@@ -168,9 +168,8 @@ class IosInvoicePdfExporter : InvoicePdfExporter {
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private class PdfNavigationDelegate(
-    private val webView: WKWebView,
+    @Suppress("unused") private val webView: WKWebView,
     private val onResult: (NSData?, NSError?) -> Unit,
 ) : NSObject(), WKNavigationDelegateProtocol {
 

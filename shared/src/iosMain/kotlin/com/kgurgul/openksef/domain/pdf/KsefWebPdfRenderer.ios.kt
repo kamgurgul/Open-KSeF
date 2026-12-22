@@ -105,7 +105,6 @@ class IosKsefWebPdfRenderer : KsefWebPdfRenderer {
 }
 
 /** Receives `{ type, data }` payloads posted by the JS bridge. */
-@OptIn(ExperimentalForeignApi::class)
 private class BridgeMessageHandler(private val onMessage: (type: String, data: String) -> Unit) :
     NSObject(), WKScriptMessageHandlerProtocol {
 

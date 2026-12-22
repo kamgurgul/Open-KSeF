@@ -44,7 +44,7 @@ import platform.Security.kSecKeyAlgorithmRSAEncryptionOAEPSHA256
 import platform.Security.kSecRandomDefault
 import platform.posix.memcpy
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@OptIn(ExperimentalForeignApi::class)
 class IosKsefCrypto : KsefCrypto {
     override fun rsaOaepSha256Encrypt(data: ByteArray, certificateDer: ByteArray): ByteArray {
         @Suppress("UNCHECKED_CAST")

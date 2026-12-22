@@ -44,6 +44,7 @@ class JvmSecureTokenStorage(private val storageDir: File) : SecureTokenStorage {
         return if (keysetFile.exists()) {
             TinkJsonProtoKeysetFormat.parseKeyset(
                 keysetFile.readText(),
+                RegistryConfiguration.get(),
                 InsecureSecretKeyAccess.get(),
             )
         } else {
@@ -51,9 +52,17 @@ class JvmSecureTokenStorage(private val storageDir: File) : SecureTokenStorage {
                 "Tink keyset stored without OS-level protection at ${keysetFile.absolutePath}; " +
                     "JVM target has no portable secure store."
             }
-            val handle = KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM"))
+            val handle =
+                KeysetHandle.generateNew(
+                    KeyTemplates.get("AES256_GCM").toParameters(),
+                    RegistryConfiguration.get(),
+                )
             keysetFile.writeText(
-                TinkJsonProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get())
+                TinkJsonProtoKeysetFormat.serializeKeyset(
+                    handle,
+                    RegistryConfiguration.get(),
+                    InsecureSecretKeyAccess.get(),
+                )
             )
             handle
         }

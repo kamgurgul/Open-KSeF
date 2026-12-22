@@ -66,7 +66,7 @@ internal class AndroidInvoicePdfRenderer {
         drawTotals(document)
         drawPaymentSection(document.payment)
         drawAnnotationsSection(document.annotations)
-        drawKeyValueSection("Dodatkowy opis", document.additionalDescriptions)
+        drawAdditionalDescriptionsSection(document.additionalDescriptions)
         drawFooterSection(document.footerLines)
         finishPage()
 
@@ -109,17 +109,11 @@ internal class AndroidInvoicePdfRenderer {
         val top = cursorY
         canvas.drawText("FAKTURA", MARGIN, top + 16f, titlePaint)
 
-        val rightX = PAGE_WIDTH - MARGIN
-        drawRightLabelValue("Numer faktury", document.invoiceNumber.ifBlank { "—" }, rightX, top)
-        drawRightLabelValue(
-            "Data wystawienia",
-            document.issueDate.ifBlank { "—" },
-            rightX,
-            top + 24f,
-        )
+        drawRightLabelValue("Numer faktury", document.invoiceNumber.ifBlank { "—" }, top)
+        drawRightLabelValue("Data wystawienia", document.issueDate.ifBlank { "—" }, top + 24f)
         var rightBottom = top + 44f
         if (document.saleDate.isNotBlank()) {
-            drawRightLabelValue("Data sprzedaży", document.saleDate, rightX, top + 48f)
+            drawRightLabelValue("Data sprzedaży", document.saleDate, top + 48f)
             rightBottom = top + 68f
         }
 
@@ -284,9 +278,9 @@ internal class AndroidInvoicePdfRenderer {
         annotations.forEach(::drawBulletLine)
     }
 
-    private fun drawKeyValueSection(title: String, entries: List<InvoiceKeyValue>) {
+    private fun drawAdditionalDescriptionsSection(entries: List<InvoiceKeyValue>) {
         if (entries.isEmpty()) return
-        drawSectionHeader(title)
+        drawSectionHeader("Dodatkowy opis")
         entries.forEach { drawDetailRow(it.key.ifBlank { "—" }, it.value.ifBlank { "—" }) }
     }
 
@@ -485,7 +479,8 @@ internal class AndroidInvoicePdfRenderer {
         drawTextRight(value, valueX, baseline, totalValuePaint)
     }
 
-    private fun drawRightLabelValue(label: String, value: String, rightX: Float, top: Float) {
+    private fun drawRightLabelValue(label: String, value: String, top: Float) {
+        val rightX = PAGE_WIDTH - MARGIN
         drawTextRight(label, rightX, top + 8f, labelPaint)
         drawTextRight(value, rightX, top + 20f, strongPaint)
     }
@@ -569,11 +564,11 @@ internal class AndroidInvoicePdfRenderer {
         const val DETAIL_LABEL_WIDTH = 130f
         const val BULLET_INDENT = 14f
 
-        val INK = 0xFF202124.toInt()
-        val MUTED = 0xFF5F6368.toInt()
-        val ACCENT = 0xFF1F3B57.toInt()
-        val BORDER = 0xFFBDC1C6.toInt()
-        val SURFACE = 0xFFF1F3F4.toInt()
+        const val INK = 0xFF202124.toInt()
+        const val MUTED = 0xFF5F6368.toInt()
+        const val ACCENT = 0xFF1F3B57.toInt()
+        const val BORDER = 0xFFBDC1C6.toInt()
+        const val SURFACE = 0xFFF1F3F4.toInt()
 
         val COLUMNS =
             listOf(

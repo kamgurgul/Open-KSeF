@@ -24,7 +24,6 @@ import com.kgurgul.openksef.domain.model.InvoiceKind
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.domain.money.Money
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.auth.Auth
@@ -52,7 +51,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -112,9 +111,7 @@ class KsefRepositoryTest {
                                 // parse just the token out of JSON for test simplicity
                                 val token =
                                     json
-                                        .decodeFromString<kotlinx.serialization.json.JsonObject>(
-                                            body
-                                        )
+                                        .decodeFromString<JsonObject>(body)
                                         .let { it["accessToken"] }
                                         ?.let {
                                             json.decodeFromString<
@@ -330,7 +327,7 @@ class KsefRepositoryTest {
                 pageSize = 100,
                 pageIndex = 2,
                 subjectType = InvoiceSubjectType.RECEIVED,
-                timeZone = TimeZone.of("Europe/Warsaw"),
+                timeZone = TimeZoneContext.System.get("Europe/Warsaw"),
             )
 
         assertTrue(result.isSuccess, "Unexpected failure: ${result.exceptionOrNull()?.message}")

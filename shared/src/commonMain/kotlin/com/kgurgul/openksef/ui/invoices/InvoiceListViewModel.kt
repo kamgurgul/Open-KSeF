@@ -21,7 +21,6 @@ import androidx.lifecycle.viewModelScope
 import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.toUiText
 import com.kgurgul.openksef.data.repository.KsefRepository
-import com.kgurgul.openksef.domain.invoke
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.domain.model.InvoiceSummary
 import com.kgurgul.openksef.domain.result.GetInvoicesInteractor
@@ -40,7 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
@@ -225,7 +224,7 @@ class InvoiceListViewModel(private val getInvoicesInteractor: GetInvoicesInterac
     }
 
     private fun initialState(): InvoiceListUiState {
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
         val thirtyDaysAgo = today.minus(30, DateTimeUnit.DAY)
         return InvoiceListUiState(dateFrom = thirtyDaysAgo.toString(), dateTo = today.toString())
     }

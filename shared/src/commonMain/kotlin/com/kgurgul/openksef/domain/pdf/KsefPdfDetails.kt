@@ -18,7 +18,6 @@ package com.kgurgul.openksef.domain.pdf
 
 import com.kgurgul.openksef.domain.model.KsefEnvironment
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format.char
 import org.kotlincrypto.hash.sha2.SHA256
@@ -77,7 +76,6 @@ data class KsefPdfDetails(
          * reproduces the hash of the file KSeF stores. Returns `null` when the document has no
          * seller NIP or a valid issue date (`P_1`).
          */
-        @OptIn(ExperimentalEncodingApi::class)
         fun verificationLink(environment: KsefEnvironment, invoiceXml: String): String? {
             val root = runCatching { MiniXml.parse(invoiceXml) }.getOrNull() ?: return null
             val sellerNip =

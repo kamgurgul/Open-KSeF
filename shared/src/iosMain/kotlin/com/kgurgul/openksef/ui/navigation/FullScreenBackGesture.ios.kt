@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.PointerInputEventHandler
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
@@ -171,9 +170,7 @@ private class FullScreenBackGestureNode(private var dispatcher: NavigationEventD
     private val input = FullScreenBackGestureInput()
 
     init {
-        delegate(
-            SuspendingPointerInputModifierNode(PointerInputEventHandler { detectBackGesture() })
-        )
+        delegate(SuspendingPointerInputModifierNode { detectBackGesture() })
     }
 
     override fun onAttach() {

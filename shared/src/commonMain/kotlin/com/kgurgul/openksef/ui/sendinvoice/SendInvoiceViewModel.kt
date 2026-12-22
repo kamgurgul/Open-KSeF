@@ -58,7 +58,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.error_bank_account_invalid
@@ -645,7 +645,7 @@ class SendInvoiceViewModel(
     private val SendInvoiceUiState.isInvoiceNumberUntouched: Boolean
         get() = invoiceNumber.isBlank() || invoiceNumber == invoiceNumberSuggestion?.number
 
-    private fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private fun today(): LocalDate = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
 
     private fun clearValidationErrors(vararg fields: String) {
         formState.update { it.copy(validationErrors = it.validationErrors - fields.toSet()) }

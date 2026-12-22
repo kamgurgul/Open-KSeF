@@ -26,6 +26,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -67,7 +68,7 @@ internal object KsefQuickJs {
         val js = QuickJs.create(dispatcher)
         try {
             js.maxStackSize = JS_MAX_STACK_BYTES
-            js.asyncFunction("__hostDelay") { args -> delay(args.long(0)) }
+            js.asyncFunction("__hostDelay") { args -> delay(args.long(0).milliseconds) }
             js.function("__hostFormatDate") { args ->
                 formatDate(args.long(0), args[1] as String, args[2] as String, zone)
             }

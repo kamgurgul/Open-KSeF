@@ -95,7 +95,10 @@ internal fun SendInvoiceConfirmationDialog(
                     stringResource(Res.string.send_invoice_buyer),
                     "${invoice.buyerName}\n${invoice.buyerTaxId.displayText()}",
                 )
-                SummaryRow(stringResource(Res.string.send_invoice_items), "${invoice.items.size}")
+                SummaryRow(
+                    stringResource(Res.string.send_invoice_items),
+                    invoice.items.size.toString(),
+                )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 SummaryRow(
                     stringResource(Res.string.send_invoice_total_net),

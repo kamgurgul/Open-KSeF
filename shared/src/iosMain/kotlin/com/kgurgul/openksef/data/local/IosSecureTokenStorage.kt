@@ -60,7 +60,7 @@ import platform.Security.kSecValueData
 import platform.darwin.OSStatus
 import platform.posix.memcpy
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@OptIn(ExperimentalForeignApi::class)
 class IosSecureTokenStorage : SecureTokenStorage {
 
     override suspend fun saveToken(token: String) =

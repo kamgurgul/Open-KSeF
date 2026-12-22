@@ -16,8 +16,7 @@
 
 package com.kgurgul.openksef.domain.biometric
 
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
+import androidx.biometric.compose.rememberAuthenticationLauncher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import org.koin.compose.koinInject
@@ -25,10 +24,12 @@ import org.koin.compose.koinInject
 @Composable
 actual fun RegisterBiometricHost() {
     val authenticator = koinInject<BiometricAuthenticator>() as? AndroidBiometricAuthenticator
-    val activity = LocalActivity.current as? ComponentActivity
+    val launcher = rememberAuthenticationLauncher { result ->
+        authenticator?.onAuthenticationResult(result)
+    }
 
-    DisposableEffect(authenticator, activity) {
-        authenticator?.activity = activity
-        onDispose { authenticator?.activity = null }
+    DisposableEffect(authenticator, launcher) {
+        authenticator?.launcher = launcher
+        onDispose { authenticator?.launcher = null }
     }
 }

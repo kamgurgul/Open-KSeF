@@ -39,7 +39,6 @@ import platform.UIKit.popoverPresentationController
  * iOS share/download for a rendered invoice PDF. The file is written to app storage and offered
  * through the system share sheet (which includes "Save to Files").
  */
-@OptIn(ExperimentalForeignApi::class)
 actual suspend fun shareInvoicePdf(
     pdfBytes: ByteArray,
     ksefReferenceNumber: String,

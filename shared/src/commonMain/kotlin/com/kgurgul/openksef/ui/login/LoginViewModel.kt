@@ -178,7 +178,7 @@ class LoginViewModel(
         _uiState.update {
             it.copy(
                 rememberCredentials = remember,
-                requireBiometrics = if (remember) it.requireBiometrics else false,
+                requireBiometrics = remember && it.requireBiometrics,
             )
         }
     }

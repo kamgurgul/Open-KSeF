@@ -31,9 +31,8 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
@@ -61,7 +60,6 @@ class KsefAuthenticator(private val client: HttpClient, private val crypto: Ksef
         val referenceNumber: String,
     )
 
-    @OptIn(ExperimentalEncodingApi::class)
     suspend fun authenticate(
         baseUrl: String,
         nip: String,
@@ -124,7 +122,7 @@ class KsefAuthenticator(private val client: HttpClient, private val crypto: Ksef
                         }
                         .body()
 
-                AUTH_STATUS_IN_PROGRESS -> delay(AUTH_POLL_DELAY_MS)
+                AUTH_STATUS_IN_PROGRESS -> delay(AUTH_POLL_DELAY)
                 else ->
                     throw KsefAuthenticationException(
                         statusCode = status.status.code,
@@ -143,7 +141,7 @@ class KsefAuthenticator(private val client: HttpClient, private val crypto: Ksef
         private const val AUTH_STATUS_IN_PROGRESS = 100
         private const val AUTH_STATUS_SUCCESS = 200
         private const val MAX_AUTH_POLL_ATTEMPTS = 30
-        private const val AUTH_POLL_DELAY_MS = 1_000L
+        private val AUTH_POLL_DELAY = 1.seconds
 
         private const val CERT_USAGE_KSEF_TOKEN_ENCRYPTION = "KsefTokenEncryption"
 
@@ -177,7 +175,6 @@ class KsefAuthenticationException(
  * Picks a certificate with the given [usage] that is valid now, falling back to any certificate
  * with that usage when validity can't be established.
  */
-@OptIn(ExperimentalTime::class)
 internal fun pickCertificate(
     certs: List<PublicKeyCertificate>,
     usage: String,

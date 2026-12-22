@@ -13,7 +13,8 @@ kotlin {
     sourceSets {
         jvmMain.dependencies {
             implementation(projects.shared)
-            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.ui)
         }
     }
 }

@@ -87,7 +87,6 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 /** Inner padding of [InvoiceCard]; content placed above a list of cards lines up with it. */
 val InvoiceCardContentPadding = 16.dp
 

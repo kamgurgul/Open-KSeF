@@ -27,12 +27,13 @@ import com.kgurgul.openksef.domain.model.*
 import com.kgurgul.openksef.domain.money.Money
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import org.kotlincrypto.hash.sha2.SHA256
@@ -93,7 +94,6 @@ class KsefRepository(
      * terminal state the session is closed, which lets KSeF finish it and generate the UPO instead
      * of keeping it open until it expires.
      */
-    @OptIn(ExperimentalEncodingApi::class)
     suspend fun sendInvoice(invoiceXml: String): Result<SendInvoiceResult> = runCatching {
         val aesKey = crypto.secureRandomBytes(AES_KEY_SIZE_BYTES)
         val iv = crypto.secureRandomBytes(AES_IV_SIZE_BYTES)
@@ -147,7 +147,7 @@ class KsefRepository(
                 api.getSessionInvoiceStatus(sessionReferenceNumber, invoiceReferenceNumber)
             when {
                 response.status.code == INVOICE_STATUS_SUCCESS -> return response
-                response.status.code < INVOICE_STATUS_SUCCESS -> delay(INVOICE_POLL_DELAY_MS)
+                response.status.code < INVOICE_STATUS_SUCCESS -> delay(INVOICE_POLL_DELAY)
                 else -> throw InvoiceRejectedException(response.status)
             }
         }
@@ -173,7 +173,6 @@ class KsefRepository(
      * encryption certificate from `/security/public-key-certificates`; [iv] is sent in the clear as
      * required by the spec. Returns the new session reference number (also stored on the session).
      */
-    @OptIn(ExperimentalEncodingApi::class)
     private suspend fun openOnlineSession(aesKey: ByteArray, iv: ByteArray): String {
         val certificate =
             pickCertificate(api.getPublicKeyCertificates(), CERT_USAGE_SYMMETRIC_KEY_ENCRYPTION)
@@ -217,7 +216,7 @@ class KsefRepository(
         pageSize: Int = KsefApi.MIN_PAGE_SIZE,
         pageIndex: Int = 0,
         subjectType: InvoiceSubjectType = InvoiceSubjectType.ISSUED,
-        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     ): Result<InvoiceListResult> = runCatching {
         // Day boundaries are taken in the given time zone and sent as UTC instants. Sending
         // "T00:00:00Z" directly would shift the range by the zone offset and drop the invoices
@@ -249,14 +248,11 @@ class KsefRepository(
         api.getInvoice(ksefNumber)
     }
 
-    fun isSessionActive(): Boolean = sessionHolder.isActive
-
     fun setEnvironmentBaseUrl(baseUrl: String) {
         api.baseUrl = baseUrl
         sessionHolder.update(baseUrl = baseUrl)
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
     private fun sha256Base64(bytes: ByteArray): String {
         val digest = SHA256()
         digest.update(bytes)
@@ -286,7 +282,7 @@ class KsefRepository(
 
         private const val INVOICE_STATUS_SUCCESS = 200
         private const val MAX_INVOICE_POLL_ATTEMPTS = 60
-        private const val INVOICE_POLL_DELAY_MS = 1_000L
+        private val INVOICE_POLL_DELAY = 1.seconds
 
         private const val AES_KEY_SIZE_BYTES = 32
         private const val AES_IV_SIZE_BYTES = 16

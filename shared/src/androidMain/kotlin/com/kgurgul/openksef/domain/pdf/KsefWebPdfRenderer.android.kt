@@ -54,6 +54,7 @@ class AndroidKsefWebPdfRenderer(private val context: Context) : KsefWebPdfRender
 
                 val bridge =
                     object {
+                        @Suppress("unused") // Invoked from JS via WebView bridge
                         @JavascriptInterface
                         fun onResult(base64: String) {
                             if (!resumed.compareAndSet(false, true)) return
@@ -69,6 +70,7 @@ class AndroidKsefWebPdfRenderer(private val context: Context) : KsefWebPdfRender
                             cont.resumeWith(Result.success(bytes))
                         }
 
+                        @Suppress("unused") // Invoked from JS via WebView bridge
                         @JavascriptInterface
                         fun onError(message: String) {
                             if (!resumed.compareAndSet(false, true)) return

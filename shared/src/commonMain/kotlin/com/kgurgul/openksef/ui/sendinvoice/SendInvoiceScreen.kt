@@ -176,7 +176,6 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SendInvoiceScreen(
     uiState: SendInvoiceUiState,

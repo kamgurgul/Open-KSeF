@@ -17,7 +17,6 @@
 package com.kgurgul.openksef.domain.pdf
 
 import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import openksef.shared.generated.resources.Res
@@ -64,7 +63,6 @@ internal object KsefPdfHtml {
     /** Reads the official JS bundle from the app resources. */
     suspend fun bundleJs(): String = Res.readBytes(BUNDLE_PATH).decodeToString()
 
-    @OptIn(ExperimentalEncodingApi::class)
     suspend fun build(): String {
         cached?.let {
             return it
@@ -116,7 +114,6 @@ internal object KsefPdfHtml {
 }
 
 /** Decodes the base64 PDF string returned by the JS bridge into raw bytes. */
-@OptIn(ExperimentalEncodingApi::class)
 internal fun decodePdfBase64(base64: String): ByteArray =
     Base64.decode(base64.substringAfter("base64,").trim())
 

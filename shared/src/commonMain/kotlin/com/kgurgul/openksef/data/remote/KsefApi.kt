@@ -42,47 +42,6 @@ class KsefApi(private val client: HttpClient) {
     suspend fun getPublicKeyCertificates(): List<PublicKeyCertificate> =
         client.get("$baseUrl/security/public-key-certificates").body()
 
-    /** POST /auth/challenge — generates the challenge used as input to /auth/ksef-token. */
-    suspend fun requestChallenge(): AuthChallengeResponse =
-        client.post("$baseUrl/auth/challenge").body()
-
-    /**
-     * POST /auth/ksef-token — initialises an authentication operation using a KSeF token.
-     * `encryptedToken` must be the user's KSeF token concatenated with the challenge timestamp
-     * (`token|timestampMs`), encrypted with the Ministry of Finance public key (RSA-OAEP-SHA256)
-     * and Base64-encoded. Returns 202 with a temporary `authenticationToken`.
-     */
-    suspend fun initTokenAuthentication(
-        request: InitTokenAuthenticationRequest
-    ): AuthenticationInitResponse =
-        client.post("$baseUrl/auth/ksef-token") { setBody(request) }.body()
-
-    /** GET /auth/{referenceNumber} — poll the authentication status. */
-    suspend fun getAuthenticationStatus(
-        referenceNumber: String
-    ): AuthenticationOperationStatusResponse = client.get("$baseUrl/auth/$referenceNumber").body()
-
-    /**
-     * POST /auth/token/redeem — exchange the authentication token (sent as Bearer) for the
-     * permanent access + refresh token pair.
-     */
-    suspend fun redeemAccessToken(authenticationToken: String): AuthenticationTokensResponse =
-        client
-            .post("$baseUrl/auth/token/redeem") {
-                header(HttpHeaders.Authorization, "Bearer $authenticationToken")
-            }
-            .body()
-
-    /**
-     * POST /auth/token/refresh — refreshes a soon-to-expire access token using the refresh token.
-     */
-    suspend fun refreshAccessToken(refreshToken: String): AuthenticationTokenRefreshResponse =
-        client
-            .post("$baseUrl/auth/token/refresh") {
-                header(HttpHeaders.Authorization, "Bearer $refreshToken")
-            }
-            .body()
-
     /** DELETE /auth/sessions/current — invalidates the current authentication session. */
     suspend fun logoutCurrentSession() {
         client.delete("$baseUrl/auth/sessions/current")

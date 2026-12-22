@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -44,7 +43,6 @@ import com.kgurgul.openksef.ui.navigation.isTopEntry
  * the platform's default icons (dark in the light theme, light in the dark one) on every platform,
  * and the brand color marks the actions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun appTopAppBarColors(): TopAppBarColors =
     TopAppBarDefaults.topAppBarColors(
@@ -61,7 +59,6 @@ fun appTopAppBarColors(): TopAppBarColors =
  * [NavigationIconButton]) are shown in the system bar, so they look and are placed like in native
  * apps, e.g. next to the status bar on the unfolded iPhone Duo.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrimaryTopAppBar(
     title: String,

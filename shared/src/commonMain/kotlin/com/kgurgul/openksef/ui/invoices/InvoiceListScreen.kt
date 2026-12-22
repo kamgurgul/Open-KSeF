@@ -23,7 +23,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -105,6 +104,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
@@ -419,7 +419,6 @@ fun InvoiceListScreen(
  * While the list is scrolled under it, the header takes the container color and shows its bottom
  * edge, so the invoices pass under a clean edge instead of being cut off mid-screen.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InvoiceListHeader(
     uiState: InvoiceListUiState,
@@ -515,7 +514,6 @@ private val SUBJECT_TYPES =
  * range, which expands to the date pickers and the search. They share one line when they fit and
  * wrap otherwise, e.g. with a larger font; every line is centered.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InvoiceFilterBar(
     subjectType: InvoiceSubjectType,
@@ -554,7 +552,9 @@ private fun InvoiceFilterBar(
                 }
             }
         }
-        val currentYear = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).year }
+        val currentYear = remember {
+            Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()).year
+        }
         OutlinedButton(
             onClick = { onDatesExpandedChange(!datesExpanded) },
             contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
