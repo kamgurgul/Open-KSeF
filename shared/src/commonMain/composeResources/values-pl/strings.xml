@@ -10,6 +10,8 @@
     <string name="action_refresh">Odśwież</string>
     <string name="action_logout">Wyloguj</string>
     <string name="action_delete">Usuń</string>
+    <string name="action_clear">Wyczyść</string>
+    <string name="action_select_date">Wybierz datę</string>
     <string name="action_clear_filter">Wyczyść filtr</string>
     <string name="action_expand_filters">Rozwiń filtry</string>
     <string name="action_collapse_filters">Zwiń filtry</string>
@@ -76,7 +78,7 @@
     <string name="send_invoice_name">Nazwa</string>
     <string name="send_invoice_address">Adres</string>
     <string name="send_invoice_number">Numer faktury</string>
-    <string name="send_invoice_issue_date">Data wystawienia (RRRR-MM-DD)</string>
+    <string name="send_invoice_issue_date">Data wystawienia</string>
     <string name="send_invoice_items">Pozycje faktury</string>
     <string name="send_invoice_add_item">Dodaj pozycję</string>
     <string name="send_invoice_item_index">Pozycja %1$d</string>
@@ -112,9 +114,9 @@
     <string name="send_invoice_reverse_charge_required">Wymagane przy stawce np II / oo</string>
     <string name="send_invoice_payment">Płatność</string>
     <string name="send_invoice_payment_method">Forma płatności</string>
-    <string name="send_invoice_payment_date">Data zapłaty (RRRR-MM-DD)</string>
+    <string name="send_invoice_payment_date">Data zapłaty</string>
     <string name="send_invoice_paid_amount">Kwota zapłacona</string>
-    <string name="send_invoice_due_date">Termin płatności (RRRR-MM-DD, opcjonalnie)</string>
+    <string name="send_invoice_due_date">Termin płatności (opcjonalnie)</string>
     <string name="send_invoice_payment_term_days">%1$d dni</string>
     <string name="payment_status_unpaid">Niezapłacona</string>
     <string name="payment_status_paid">Zapłacona</string>
@@ -182,7 +184,7 @@
     <string name="error_items_required">Dodaj min. 1 pozycję</string>
     <string name="error_quantity_invalid">Podaj ilość większą od 0 dla każdej pozycji</string>
     <string name="error_regon_invalid">Podaj poprawny 9- lub 14-cyfrowy REGON</string>
-    <string name="error_issue_date_invalid">Podaj datę w formacie RRRR-MM-DD</string>
+    <string name="error_issue_date_invalid">Wybierz datę</string>
     <string name="error_form_invalid">Nie można wysłać faktury — popraw zaznaczone pola</string>
     <string name="error_send_invoice">Błąd wysyłania faktury</string>
     <string name="error_eu_vat_invalid">Podaj do 12 liter lub cyfr</string>

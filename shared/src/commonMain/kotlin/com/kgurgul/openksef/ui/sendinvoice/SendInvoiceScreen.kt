@@ -48,6 +48,7 @@ import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
 import com.kgurgul.openksef.ui.components.BottomActionBar
+import com.kgurgul.openksef.ui.components.DateField
 import com.kgurgul.openksef.ui.components.LoadingOverlay
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
@@ -461,16 +462,11 @@ fun SendInvoiceScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = uiState.issueDate,
-                    onValueChange = onIssueDateChanged,
-                    label = { Text(stringResource(Res.string.send_invoice_issue_date)) },
-                    isError =
-                        uiState.validationErrors.containsKey(SendInvoiceViewModel.FIELD_ISSUE_DATE),
-                    supportingText =
-                        uiState.validationErrors[SendInvoiceViewModel.FIELD_ISSUE_DATE]?.let {
-                            { Text(it.asString()) }
-                        },
+                DateField(
+                    isoDate = uiState.issueDate,
+                    onDateChanged = onIssueDateChanged,
+                    label = stringResource(Res.string.send_invoice_issue_date),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_ISSUE_DATE],
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -860,9 +856,9 @@ private fun PaymentSection(
         PaymentStatusOption.UNPAID -> Unit
         PaymentStatusOption.PAID -> {
             Spacer(modifier = Modifier.height(8.dp))
-            FormTextField(
-                value = uiState.paymentDate,
-                onValueChange = onPaymentDateChanged,
+            DateField(
+                isoDate = uiState.paymentDate,
+                onDateChanged = onPaymentDateChanged,
                 label = stringResource(Res.string.send_invoice_payment_date),
                 error = errors[SendInvoiceViewModel.FIELD_PAYMENT_DATE],
                 modifier = Modifier.fillMaxWidth(),
@@ -880,9 +876,9 @@ private fun PaymentSection(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                 )
-                FormTextField(
-                    value = uiState.paymentDate,
-                    onValueChange = onPaymentDateChanged,
+                DateField(
+                    isoDate = uiState.paymentDate,
+                    onDateChanged = onPaymentDateChanged,
                     label = stringResource(Res.string.send_invoice_payment_date),
                     error = errors[SendInvoiceViewModel.FIELD_PAYMENT_DATE],
                     modifier = Modifier.weight(1f),
@@ -891,11 +887,12 @@ private fun PaymentSection(
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
-    FormTextField(
-        value = uiState.dueDate,
-        onValueChange = onDueDateChanged,
+    DateField(
+        isoDate = uiState.dueDate,
+        onDateChanged = onDueDateChanged,
         label = stringResource(Res.string.send_invoice_due_date),
         error = errors[SendInvoiceViewModel.FIELD_DUE_DATE],
+        clearable = true,
         modifier = Modifier.fillMaxWidth(),
     )
     PaymentTermSelector(selected = uiState.paymentTerm, onClick = onPaymentTermClick)

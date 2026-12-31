@@ -719,6 +719,24 @@ class SendInvoiceViewModelTest {
     }
 
     @Test
+    fun onDueDateChanged_blank_deselectsTermAndLeavesDueDateOffInvoice() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_14)
+
+        // Clearing the date in the calendar.
+        viewModel.onDueDateChanged("")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.paymentTerm)
+        val confirmation = assertNotNull(viewModel.uiState.value.confirmation)
+        assertEquals("", confirmation.invoice.payment.dueDate)
+    }
+
+    @Test
     fun onPaymentTermClick_clearsDueDateErrorAndIsUsedOnInvoice() = runTest {
         val viewModel = createViewModel(SELLER_WITH_BANK)
         collectUiState(viewModel)

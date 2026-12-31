@@ -10,6 +10,8 @@
     <string name="action_refresh">Refresh</string>
     <string name="action_logout">Logout</string>
     <string name="action_delete">Delete</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_select_date">Select date</string>
     <string name="action_clear_filter">Clear filter</string>
     <string name="action_expand_filters">Expand filters</string>
     <string name="action_collapse_filters">Collapse filters</string>
@@ -74,7 +76,7 @@
     <string name="send_invoice_name">Name</string>
     <string name="send_invoice_address">Address</string>
     <string name="send_invoice_number">Invoice number</string>
-    <string name="send_invoice_issue_date">Issue date (YYYY-MM-DD)</string>
+    <string name="send_invoice_issue_date">Issue date</string>
     <string name="send_invoice_items">Invoice items</string>
     <string name="send_invoice_add_item">Add item</string>
     <string name="send_invoice_item_index">Item %1$d</string>
@@ -110,9 +112,9 @@
     <string name="send_invoice_reverse_charge_required">Required by the np II / oo rate</string>
     <string name="send_invoice_payment">Payment</string>
     <string name="send_invoice_payment_method">Payment method</string>
-    <string name="send_invoice_payment_date">Payment date (YYYY-MM-DD)</string>
+    <string name="send_invoice_payment_date">Payment date</string>
     <string name="send_invoice_paid_amount">Amount paid</string>
-    <string name="send_invoice_due_date">Due date (YYYY-MM-DD, optional)</string>
+    <string name="send_invoice_due_date">Due date (optional)</string>
     <string name="send_invoice_payment_term_days">%1$d days</string>
     <string name="payment_status_unpaid">Unpaid</string>
     <string name="payment_status_paid">Paid</string>
@@ -180,7 +182,7 @@
     <string name="error_items_required">Add at least 1 item</string>
     <string name="error_quantity_invalid">Enter a quantity above 0 for every item</string>
     <string name="error_regon_invalid">Enter a valid 9 or 14 digit REGON</string>
-    <string name="error_issue_date_invalid">Enter the date in YYYY-MM-DD format</string>
+    <string name="error_issue_date_invalid">Select a date</string>
     <string name="error_form_invalid">Cannot send the invoice — correct the highlighted fields</string>
     <string name="error_send_invoice">Failed to send invoice</string>
     <string name="error_eu_vat_invalid">Enter up to 12 letters or digits</string>

@@ -53,8 +53,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -71,10 +69,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -100,21 +96,15 @@ import com.kgurgul.openksef.domain.date.DateFormatter
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.ui.components.InvoiceCard
 import com.kgurgul.openksef.ui.components.InvoiceCardContentPadding
+import com.kgurgul.openksef.ui.components.IsoDatePickerDialog
 import com.kgurgul.openksef.ui.components.appTopAppBarColors
 import kotlin.time.Clock
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import openksef.shared.generated.resources.Res
-import openksef.shared.generated.resources.action_cancel
 import openksef.shared.generated.resources.action_clear_filter
 import openksef.shared.generated.resources.action_collapse_filters
 import openksef.shared.generated.resources.action_expand_filters
-import openksef.shared.generated.resources.action_ok
 import openksef.shared.generated.resources.action_refresh
 import openksef.shared.generated.resources.action_send_invoice
 import openksef.shared.generated.resources.action_settings
@@ -213,57 +203,19 @@ fun InvoiceListScreen(
     }
 
     if (showDateFromPicker) {
-        val datePickerState =
-            rememberDatePickerState(initialSelectedDateMillis = uiState.dateFrom.toEpochMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDateFromPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            onDateFromChanged(millis.toLocalDateString())
-                        }
-                        showDateFromPicker = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.action_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDateFromPicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        IsoDatePickerDialog(
+            isoDate = uiState.dateFrom,
+            onDateSelected = onDateFromChanged,
+            onDismiss = { showDateFromPicker = false },
+        )
     }
 
     if (showDateToPicker) {
-        val datePickerState =
-            rememberDatePickerState(initialSelectedDateMillis = uiState.dateTo.toEpochMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDateToPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            onDateToChanged(millis.toLocalDateString())
-                        }
-                        showDateToPicker = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.action_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDateToPicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        IsoDatePickerDialog(
+            isoDate = uiState.dateTo,
+            onDateSelected = onDateToChanged,
+            onDismiss = { showDateToPicker = false },
+        )
     }
 
     // The list scrolls under the header, which then shows where it ends.
@@ -679,11 +631,3 @@ private const val LIST_HEADER_ITEMS = 1
 
 /** The next page is requested when this many items (or fewer) remain below the viewport. */
 private const val LOAD_MORE_THRESHOLD = 10
-
-private fun String.toEpochMillis(): Long? = runCatching {
-    LocalDate.parse(this).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-}
-    .getOrNull()
-
-private fun Long.toLocalDateString(): String =
-    Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date.toString()

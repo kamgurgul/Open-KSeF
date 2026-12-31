@@ -123,6 +123,7 @@ data class SendInvoiceUiState(
     val invoiceNumber: String = "",
     /** The proposed [invoiceNumber]; the number follows it while the user has not changed it. */
     val invoiceNumberSuggestion: InvoiceNumberSuggestion? = null,
+    /** Like the other dates of the form, kept in ISO-8601 (`yyyy-MM-dd`), as FA(3) requires. */
     val issueDate: String = "",
     val placeOfIssue: String = "",
     val items: List<InvoiceLineItemUi> = listOf(InvoiceLineItemUi()),
@@ -136,7 +137,7 @@ data class SendInvoiceUiState(
     val paidAmount: String = "",
     val dueDate: String = "",
     /**
-     * The term [dueDate] is calculated from; `null` when the user typed the date or left it out.
+     * The term [dueDate] is calculated from; `null` when the user picked the date or left it out.
      */
     val paymentTerm: PaymentTerm? = null,
     val bankAccount: String = "",
