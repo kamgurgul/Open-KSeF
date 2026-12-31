@@ -43,6 +43,7 @@ import com.kgurgul.openksef.domain.invoice.EuVat
 import com.kgurgul.openksef.domain.invoice.InvoiceNumberSuggestion
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
+import com.kgurgul.openksef.domain.invoice.PaymentTerm
 import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
@@ -96,6 +97,7 @@ import openksef.shared.generated.resources.send_invoice_paid_amount
 import openksef.shared.generated.resources.send_invoice_payment
 import openksef.shared.generated.resources.send_invoice_payment_date
 import openksef.shared.generated.resources.send_invoice_payment_method
+import openksef.shared.generated.resources.send_invoice_payment_term_days
 import openksef.shared.generated.resources.send_invoice_quantity
 import openksef.shared.generated.resources.send_invoice_reference_number_label
 import openksef.shared.generated.resources.send_invoice_reverse_charge
@@ -166,6 +168,7 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         onPaymentDateChanged = viewModel::onPaymentDateChanged,
         onPaidAmountChanged = viewModel::onPaidAmountChanged,
         onDueDateChanged = viewModel::onDueDateChanged,
+        onPaymentTermClick = viewModel::onPaymentTermClick,
         onBankAccountChanged = viewModel::onBankAccountChanged,
         onBankSwiftChanged = viewModel::onBankSwiftChanged,
         onBankNameChanged = viewModel::onBankNameChanged,
@@ -204,6 +207,7 @@ fun SendInvoiceScreen(
     onPaymentDateChanged: (String) -> Unit,
     onPaidAmountChanged: (String) -> Unit,
     onDueDateChanged: (String) -> Unit,
+    onPaymentTermClick: (PaymentTerm) -> Unit,
     onBankAccountChanged: (String) -> Unit,
     onBankSwiftChanged: (String) -> Unit,
     onBankNameChanged: (String) -> Unit,
@@ -529,6 +533,7 @@ fun SendInvoiceScreen(
                     onPaymentDateChanged = onPaymentDateChanged,
                     onPaidAmountChanged = onPaidAmountChanged,
                     onDueDateChanged = onDueDateChanged,
+                    onPaymentTermClick = onPaymentTermClick,
                     onBankAccountChanged = onBankAccountChanged,
                     onBankSwiftChanged = onBankSwiftChanged,
                     onBankNameChanged = onBankNameChanged,
@@ -841,6 +846,7 @@ private fun PaymentSection(
     onPaymentDateChanged: (String) -> Unit,
     onPaidAmountChanged: (String) -> Unit,
     onDueDateChanged: (String) -> Unit,
+    onPaymentTermClick: (PaymentTerm) -> Unit,
     onBankAccountChanged: (String) -> Unit,
     onBankSwiftChanged: (String) -> Unit,
     onBankNameChanged: (String) -> Unit,
@@ -892,6 +898,7 @@ private fun PaymentSection(
         error = errors[SendInvoiceViewModel.FIELD_DUE_DATE],
         modifier = Modifier.fillMaxWidth(),
     )
+    PaymentTermSelector(selected = uiState.paymentTerm, onClick = onPaymentTermClick)
     Spacer(modifier = Modifier.height(8.dp))
     PaymentMethodSelector(selected = uiState.paymentMethod, onSelected = onPaymentMethodChanged)
     if (uiState.paymentMethod == PaymentMethod.TRANSFER) {
@@ -920,6 +927,24 @@ private fun PaymentSection(
                 label = stringResource(Res.string.bank_name),
                 error = null,
                 modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaymentTermSelector(selected: PaymentTerm?, onClick: (PaymentTerm) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        PaymentTerm.entries.forEach { term ->
+            FilterChip(
+                selected = term == selected,
+                onClick = { onClick(term) },
+                label = {
+                    Text(stringResource(Res.string.send_invoice_payment_term_days, term.days))
+                },
             )
         }
     }

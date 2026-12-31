@@ -27,6 +27,28 @@ import com.kgurgul.openksef.domain.money.Money
  */
 object InvoiceXmlParser {
 
+    /** Net totals of every rate, including the zero-rated, exempt and out-of-scope ones. */
+    private val NET_TOTAL_FIELDS =
+        listOf(
+            "P_13_1",
+            "P_13_2",
+            "P_13_3",
+            "P_13_4",
+            "P_13_5",
+            "P_13_6",
+            "P_13_6_1",
+            "P_13_6_2",
+            "P_13_6_3",
+            "P_13_7",
+            "P_13_8",
+            "P_13_9",
+            "P_13_10",
+            "P_13_11",
+        )
+
+    /** VAT totals in the invoice currency; the `P_14_xW` fields repeat them converted to PLN. */
+    private val VAT_TOTAL_FIELDS = listOf("P_14_1", "P_14_2", "P_14_3", "P_14_4", "P_14_5")
+
     fun parse(xml: String): InvoiceDocument {
         val root = MiniXml.parse(xml)
         val header = root.child("Naglowek")
@@ -34,8 +56,8 @@ object InvoiceXmlParser {
 
         val items = fa?.children("FaWiersz")?.map(::parseLine).orEmpty()
 
-        val netFromTotals = sumRateFields(fa, prefix = "P_13_")
-        val vatFromTotals = sumRateFields(fa, prefix = "P_14_")
+        val netFromTotals = sumFields(fa, NET_TOTAL_FIELDS)
+        val vatFromTotals = sumFields(fa, VAT_TOTAL_FIELDS)
         val netFromLines = Money.sum(items.mapNotNull { parseAmount(it.netValue) })
         val gross = parseAmount(fa?.childText("P_15"))
 
@@ -165,13 +187,13 @@ object InvoiceXmlParser {
         return net.withVatRate(percent) - net
     }
 
-    /** Sums `P_13_1..P_13_7` (or `P_14_*`) rate buckets. Returns null when none are present. */
-    private fun sumRateFields(fa: XmlNode?, prefix: String): Money? {
+    /** Sums the given amount [fields] of [fa]. Returns null when none are present. */
+    private fun sumFields(fa: XmlNode?, fields: List<String>): Money? {
         if (fa == null) return null
         var total = Money.ZERO
         var found = false
-        for (rate in 1..7) {
-            val amount = parseAmount(fa.childText("$prefix$rate")) ?: continue
+        for (field in fields) {
+            val amount = parseAmount(fa.childText(field)) ?: continue
             total += amount
             found = true
         }

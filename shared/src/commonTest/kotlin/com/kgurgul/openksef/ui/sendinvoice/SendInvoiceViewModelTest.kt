@@ -29,6 +29,7 @@ import com.kgurgul.openksef.domain.invoice.BuyerTaxId
 import com.kgurgul.openksef.domain.invoice.InvoiceNumberSuggestion
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
+import com.kgurgul.openksef.domain.invoice.PaymentTerm
 import com.kgurgul.openksef.domain.invoice.SellerConfig
 import com.kgurgul.openksef.domain.invoice.VatRate
 import com.kgurgul.openksef.domain.model.KsefEnvironment
@@ -633,6 +634,113 @@ class SendInvoiceViewModelTest {
         val errors = viewModel.uiState.value.validationErrors
         assertTrue(errors.containsKey(SendInvoiceViewModel.FIELD_PAYMENT_DATE))
         assertTrue(errors.containsKey(SendInvoiceViewModel.FIELD_DUE_DATE))
+    }
+
+    @Test
+    fun updateItem_roundsHalfGroszUp() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+
+        // Net: 0.5 * 0.25 = 0.125. VAT: 23% of 1.50 = 0.345.
+        viewModel.addItem()
+        viewModel.updateItem(0, InvoiceLineItemUi(quantity = "0,5", unitPrice = "0,25"))
+        viewModel.updateItem(1, InvoiceLineItemUi(quantity = "1", unitPrice = "1,50"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val items = viewModel.uiState.value.items
+        assertEquals(Money.fromMinorUnits(13), items[0].netValue)
+        assertEquals(Money.fromMinorUnits(185), items[1].grossValue)
+    }
+
+    @Test
+    fun onPaymentTermClick_setsDueDateFromIssueDate() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+        viewModel.onIssueDateChanged("2026-11-20")
+
+        for ((term, dueDate) in
+            listOf(
+                PaymentTerm.DAYS_7 to "2026-11-27",
+                PaymentTerm.DAYS_10 to "2026-11-30",
+                PaymentTerm.DAYS_14 to "2026-12-04",
+                PaymentTerm.DAYS_30 to "2026-12-20",
+            )) {
+            viewModel.onPaymentTermClick(term)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(term, viewModel.uiState.value.paymentTerm)
+            assertEquals(dueDate, viewModel.uiState.value.dueDate)
+        }
+    }
+
+    @Test
+    fun onPaymentTermClick_selectedTerm_clearsDueDate() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_14)
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_14)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.paymentTerm)
+        assertEquals("", viewModel.uiState.value.dueDate)
+    }
+
+    @Test
+    fun onIssueDateChanged_movesDueDateOfSelectedTerm() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+        viewModel.onIssueDateChanged("2026-11-20")
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_7)
+
+        // Half-typed: there is no date to count from.
+        viewModel.onIssueDateChanged("2026-12-")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("", viewModel.uiState.value.dueDate)
+        assertEquals(PaymentTerm.DAYS_7, viewModel.uiState.value.paymentTerm)
+
+        viewModel.onIssueDateChanged("2026-12-01")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("2026-12-08", viewModel.uiState.value.dueDate)
+    }
+
+    @Test
+    fun onDueDateChanged_deselectsTermAndKeepsTypedDate() = runTest {
+        val viewModel = createViewModel()
+        collectUiState(viewModel)
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_7)
+
+        viewModel.onDueDateChanged("2026-12-24")
+        viewModel.onIssueDateChanged("2026-12-01")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.paymentTerm)
+        assertEquals("2026-12-24", viewModel.uiState.value.dueDate)
+    }
+
+    @Test
+    fun onPaymentTermClick_clearsDueDateErrorAndIsUsedOnInvoice() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onDueDateChanged("tomorrow")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(
+            viewModel.uiState.value.validationErrors.containsKey(
+                SendInvoiceViewModel.FIELD_DUE_DATE
+            )
+        )
+
+        viewModel.onPaymentTermClick(PaymentTerm.DAYS_14)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.validationErrors.isEmpty())
+        viewModel.onSendClick()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val confirmation = assertNotNull(viewModel.uiState.value.confirmation)
+        assertEquals("2026-12-04", confirmation.invoice.payment.dueDate)
     }
 
     @Test

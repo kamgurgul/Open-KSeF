@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.common.PlatformVerticalScrollbar
 import com.kgurgul.openksef.common.asString
+import com.kgurgul.openksef.common.isPullToRefreshEnabled
 import com.kgurgul.openksef.domain.date.DateFormatter
 import com.kgurgul.openksef.domain.model.InvoiceSubjectType
 import com.kgurgul.openksef.ui.components.InvoiceCard
@@ -341,6 +342,7 @@ fun InvoiceListScreen(
                 PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = onRefreshClick,
+                    enabled = isPullToRefreshEnabled,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     LazyColumn(

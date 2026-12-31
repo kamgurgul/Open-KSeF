@@ -91,6 +91,42 @@ class InvoiceXmlParserTest {
     }
 
     @Test
+    fun parse_netTotalIncludesRatesWithoutVat() {
+        // One net total per bucket, next to the 23% one.
+        for (field in listOf("P_13_6_1", "P_13_6_2", "P_13_6_3", "P_13_7", "P_13_8", "P_13_9")) {
+            val document = InvoiceXmlParser.parse(invoiceWithSecondNetTotal(field))
+
+            assertEquals("150.00", document.totalNet, field)
+            assertEquals("23.00", document.totalVat, field)
+            assertEquals("173.00", document.totalGross, field)
+        }
+        for (field in listOf("P_13_10", "P_13_11")) {
+            assertEquals(
+                "150.00",
+                InvoiceXmlParser.parse(invoiceWithSecondNetTotal(field)).totalNet,
+                field,
+            )
+        }
+    }
+
+    @Test
+    fun parse_vatSummaryRoundsHalfGroszUp() {
+        val xml =
+            """
+            <Faktura><Fa>
+              <P_13_1>1.50</P_13_1><P_14_1>0.35</P_14_1><P_15>1.85</P_15>
+              <FaWiersz><P_11>1.50</P_11><P_12>23</P_12></FaWiersz>
+            </Fa></Faktura>
+            """
+                .trimIndent()
+
+        val summary = InvoiceXmlParser.parse(xml).vatSummary.single()
+
+        assertEquals("0.35", summary.vat)
+        assertEquals("1.85", summary.gross)
+    }
+
+    @Test
     fun parse_fallsBackToLineSumWhenRateBucketsMissing() {
         val document = InvoiceXmlParser.parse(INVOICE_WITHOUT_TOTALS)
 
@@ -166,6 +202,14 @@ class InvoiceXmlParserTest {
         assertTrue(document.additionalDescriptions.isEmpty())
         assertTrue(document.footerLines.isEmpty())
     }
+
+    private fun invoiceWithSecondNetTotal(field: String): String =
+        """
+        <Faktura><Fa>
+          <P_13_1>100.00</P_13_1><P_14_1>23.00</P_14_1><$field>50.00</$field><P_15>173.00</P_15>
+        </Fa></Faktura>
+        """
+            .trimIndent()
 
     private companion object {
         val FA2_INVOICE =

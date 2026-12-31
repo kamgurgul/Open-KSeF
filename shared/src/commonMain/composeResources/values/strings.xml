@@ -113,6 +113,7 @@
     <string name="send_invoice_payment_date">Payment date (YYYY-MM-DD)</string>
     <string name="send_invoice_paid_amount">Amount paid</string>
     <string name="send_invoice_due_date">Due date (YYYY-MM-DD, optional)</string>
+    <string name="send_invoice_payment_term_days">%1$d days</string>
     <string name="payment_status_unpaid">Unpaid</string>
     <string name="payment_status_paid">Paid</string>
     <string name="payment_status_partially_paid">Partly paid</string>

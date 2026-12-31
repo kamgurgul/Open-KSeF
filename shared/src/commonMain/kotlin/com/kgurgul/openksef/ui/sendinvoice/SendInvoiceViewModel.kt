@@ -33,6 +33,7 @@ import com.kgurgul.openksef.domain.invoice.InvoiceTemplate
 import com.kgurgul.openksef.domain.invoice.InvoiceTemplateItem
 import com.kgurgul.openksef.domain.invoice.PaymentMethod
 import com.kgurgul.openksef.domain.invoice.PaymentStatus
+import com.kgurgul.openksef.domain.invoice.PaymentTerm
 import com.kgurgul.openksef.domain.invoice.Quantity
 import com.kgurgul.openksef.domain.invoice.Regon
 import com.kgurgul.openksef.domain.invoice.VatRate
@@ -134,6 +135,10 @@ data class SendInvoiceUiState(
     val paymentDate: String = "",
     val paidAmount: String = "",
     val dueDate: String = "",
+    /**
+     * The term [dueDate] is calculated from; `null` when the user typed the date or left it out.
+     */
+    val paymentTerm: PaymentTerm? = null,
     val bankAccount: String = "",
     val bankSwift: String = "",
     val bankName: String = "",
@@ -260,7 +265,7 @@ class SendInvoiceViewModel(
     }
 
     fun onIssueDateChanged(date: String) {
-        formState.update { it.copy(issueDate = date) }
+        formState.update { it.copy(issueDate = date).withDueDateFromTerm() }
         clearValidationErrors(FIELD_ISSUE_DATE)
         // The number of another month starts its own sequence.
         suggestInvoiceNumber(date)
@@ -306,7 +311,19 @@ class SendInvoiceViewModel(
     }
 
     fun onDueDateChanged(date: String) {
-        formState.update { it.copy(dueDate = date) }
+        formState.update { it.copy(dueDate = date, paymentTerm = null) }
+        clearValidationErrors(FIELD_DUE_DATE)
+    }
+
+    /** Sets the due date from [term]; clicking the selected term again clears the due date. */
+    fun onPaymentTermClick(term: PaymentTerm) {
+        formState.update { state ->
+            if (state.paymentTerm == term) {
+                state.copy(paymentTerm = null, dueDate = "")
+            } else {
+                state.copy(paymentTerm = term).withDueDateFromTerm()
+            }
+        }
         clearValidationErrors(FIELD_DUE_DATE)
     }
 
@@ -640,6 +657,14 @@ class SendInvoiceViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Recalculates the due date of a selected term; it is blank while the issue date is invalid.
+     */
+    private fun SendInvoiceUiState.withDueDateFromTerm(): SendInvoiceUiState {
+        val term = paymentTerm ?: return this
+        return copy(dueDate = term.dueDate(issueDate).orEmpty())
     }
 
     private val SendInvoiceUiState.isInvoiceNumberUntouched: Boolean

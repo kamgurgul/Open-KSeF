@@ -115,6 +115,7 @@
     <string name="send_invoice_payment_date">Data zapłaty (RRRR-MM-DD)</string>
     <string name="send_invoice_paid_amount">Kwota zapłacona</string>
     <string name="send_invoice_due_date">Termin płatności (RRRR-MM-DD, opcjonalnie)</string>
+    <string name="send_invoice_payment_term_days">%1$d dni</string>
     <string name="payment_status_unpaid">Niezapłacona</string>
     <string name="payment_status_paid">Zapłacona</string>
     <string name="payment_status_partially_paid">Częściowo</string>

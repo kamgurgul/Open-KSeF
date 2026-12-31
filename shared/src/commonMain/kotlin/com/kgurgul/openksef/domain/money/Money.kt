@@ -18,7 +18,9 @@ package com.kgurgul.openksef.domain.money
 
 import com.kgurgul.openksef.common.Constants.DEFAULT_CURRENCY_CODE
 import kotlin.jvm.JvmInline
+import kotlin.math.abs
 import kotlin.math.round
+import kotlin.math.sign
 
 /**
  * Represents a monetary value with minor unit precision.
@@ -27,7 +29,8 @@ import kotlin.math.round
  * floating-point precision issues. For example, 123.99 is stored as 12399 minor units.
  *
  * This class is multiplatform-compatible and provides precise decimal operations without relying on
- * `BigDecimal`.
+ * `BigDecimal`. Results that need rounding are rounded half up, away from zero for negative
+ * amounts: the VAT Act (art. 106e ust. 11) rounds 0.5 grosza up, while [round] rounds ties to even.
  *
  * @property minorUnits The value in minor units (smallest currency denomination). For example,
  *   12399 represents 123.99 in the major currency unit.
@@ -68,7 +71,18 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
 
     operator fun times(multiplier: Long): Money = Money(minorUnits * multiplier)
 
-    operator fun times(multiplier: Double): Money = Money(round(minorUnits * multiplier).toLong())
+    /**
+     * Multiplies by a decimal [multiplier], e.g. a quantity, of which up to six fraction digits are
+     * used. The result is rounded half up.
+     */
+    operator fun times(multiplier: Double): Money {
+        val millionths = toMillionths(multiplier)
+        // Multiplying the whole part separately keeps large amounts from overflowing.
+        return Money(
+            minorUnits * (millionths / MILLION) +
+                divideHalfUp(minorUnits * (millionths % MILLION), MILLION)
+        )
+    }
 
     operator fun div(divisor: Long): Money = Money(minorUnits / divisor)
 
@@ -78,9 +92,11 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
 
     /**
      * Returns the gross value obtained by applying the given VAT rate (as a percentage) to this net
-     * value. For example, `Money.fromMajorUnits(100).withVatRate(23)` returns 123.00.
+     * value. The tax is rounded half up. For example, `Money.fromMajorUnits(100).withVatRate(23)`
+     * returns 123.00.
      */
-    fun withVatRate(vatRatePercent: Int): Money = this * (1.0 + vatRatePercent / 100.0)
+    fun withVatRate(vatRatePercent: Int): Money =
+        Money(minorUnits + divideHalfUp(minorUnits * vatRatePercent, 100))
 
     /**
      * Formats the value using the Polish locale with two fraction digits. For 12399 minor units
@@ -113,6 +129,7 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
 
     companion object {
         private const val MINOR_UNITS_PER_MAJOR = 100
+        private const val MILLION = 1_000_000L
 
         /** A zero value. */
         val ZERO = Money(0L)
@@ -130,10 +147,11 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
         }
 
         /**
-         * Creates a [Money] from a [Double], rounding to the nearest minor unit. Use with caution
-         * due to floating-point precision; prefer [fromMinorUnits] or [fromMajorUnits].
+         * Creates a [Money] from a [Double], rounding half up to the nearest minor unit. Use with
+         * caution due to floating-point precision; prefer [fromMinorUnits] or [fromMajorUnits].
          */
-        fun fromDouble(value: Double): Money = Money(round(value * MINOR_UNITS_PER_MAJOR).toLong())
+        fun fromDouble(value: Double): Money =
+            Money(divideHalfUp(toMillionths(value), MILLION / MINOR_UNITS_PER_MAJOR))
 
         /**
          * Parses a formatted string into a [Money]. Handles both comma and dot decimal separators
@@ -161,6 +179,19 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
 
         /** Sums a collection of values. */
         fun sum(values: Iterable<Money>): Money = values.fold(ZERO) { acc, value -> acc + value }
+
+        /**
+         * Reads the decimal a [Double] stands for, in millionths. It drops the binary error that
+         * would otherwise decide ties: 1.005 is stored as 1.00499…, which is not a tie anymore.
+         */
+        private fun toMillionths(value: Double): Long = round(value * MILLION).toLong()
+
+        /** Divides by a positive [divisor], rounding half up (away from zero). */
+        private fun divideHalfUp(dividend: Long, divisor: Long): Long {
+            val quotient = dividend / divisor
+            val isRoundedUp = abs(dividend % divisor) * 2 >= divisor
+            return if (isRoundedUp) quotient + dividend.sign else quotient
+        }
     }
 }
 

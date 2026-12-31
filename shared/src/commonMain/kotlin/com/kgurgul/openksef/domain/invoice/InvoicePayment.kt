@@ -17,6 +17,9 @@
 package com.kgurgul.openksef.domain.invoice
 
 import com.kgurgul.openksef.domain.money.Money
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /** Payment form (`FormaPlatnosci`). */
 enum class PaymentMethod(val code: Int) {
@@ -27,6 +30,23 @@ enum class PaymentMethod(val code: Int) {
     CREDIT(5),
     TRANSFER(6),
     MOBILE(7),
+}
+
+/** A typical payment term: the due date falls [days] days after the issue date. */
+enum class PaymentTerm(val days: Int) {
+    DAYS_7(7),
+    DAYS_10(10),
+    DAYS_14(14),
+    DAYS_30(30);
+
+    /**
+     * Returns the ISO due date of an invoice issued on [issueDate], or `null` when that is not a
+     * valid ISO date.
+     */
+    fun dueDate(issueDate: String): String? = runCatching {
+        LocalDate.parse(issueDate).plus(days, DateTimeUnit.DAY).toString()
+    }
+        .getOrNull()
 }
 
 /** How much of the invoice has been settled, as reported in `Platnosc`. */
