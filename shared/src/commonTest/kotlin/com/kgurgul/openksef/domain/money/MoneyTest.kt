@@ -18,6 +18,7 @@ package com.kgurgul.openksef.domain.money
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class MoneyTest {
 
@@ -114,5 +115,17 @@ class MoneyTest {
         assertEquals("123.99", Money.fromMinorUnits(12399).toPlainString())
         assertEquals("5.00", Money.fromMajorUnits(5).toPlainString())
         assertEquals("-0.05", Money.fromMinorUnits(-5).toPlainString())
+    }
+
+    @Test
+    fun toFormattedString_currencyDoesNotLeakIntoPlainAmounts() {
+        val amount = Money.fromMinorUnits(12399)
+
+        assertEquals("123,99", amount.toFormattedString())
+        assertTrue(
+            "€" in amount.toFormattedString(currencyCode = "EUR", hideCurrencySymbol = false)
+        )
+        assertEquals("123,99", amount.toFormattedString())
+        assertEquals("-0,50", Money.fromMinorUnits(-50).toFormattedString())
     }
 }

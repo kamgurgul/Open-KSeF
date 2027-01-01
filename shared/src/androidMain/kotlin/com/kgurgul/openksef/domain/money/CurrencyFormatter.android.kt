@@ -21,21 +21,29 @@ import java.util.Currency
 import java.util.Locale
 
 actual object CurrencyFormatter {
+    private val locale = Locale.forLanguageTag("pl-PL")
+
+    /** Creating a format is slow and formats are not thread-safe, so every thread keeps its own. */
+    private val numberFormat =
+        object : ThreadLocal<NumberFormat>() {
+            override fun initialValue(): NumberFormat =
+                NumberFormat.getNumberInstance(locale).withTwoFractionDigits()
+        }
+
     actual fun format(amount: Double, currencyCode: String, hideCurrencySymbol: Boolean): String {
-        val locale = Locale.forLanguageTag("pl-PL")
         val format =
             if (hideCurrencySymbol) {
-                NumberFormat.getNumberInstance(locale).apply {
-                    minimumFractionDigits = 2
-                    maximumFractionDigits = 2
-                }
+                checkNotNull(numberFormat.get())
             } else {
-                NumberFormat.getCurrencyInstance(locale).apply {
+                NumberFormat.getCurrencyInstance(locale).withTwoFractionDigits().apply {
                     val _ = runCatching { currency = Currency.getInstance(currencyCode) }
-                    minimumFractionDigits = 2
-                    maximumFractionDigits = 2
                 }
             }
         return format.format(amount)
+    }
+
+    private fun NumberFormat.withTwoFractionDigits(): NumberFormat = apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
     }
 }

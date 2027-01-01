@@ -107,6 +107,11 @@ kotlin {
             implementation(libs.pdfbox)
             implementation(libs.tink)
         }
+        jvmTest.dependencies {
+            implementation(libs.compose.uiTest)
+            // Skiko's native library, which the UI tests render with
+            implementation(compose.desktop.currentOs)
+        }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }

@@ -18,6 +18,7 @@ package com.kgurgul.openksef.ui.login
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -29,17 +30,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.domain.biometric.BiometricPromptText
 import com.kgurgul.openksef.domain.model.KsefEnvironment
+import com.kgurgul.openksef.ui.components.LoadingButtonContent
 import com.kgurgul.openksef.ui.components.LoadingOverlay
+import com.kgurgul.openksef.ui.components.SegmentLabel
 import kotlinx.coroutines.flow.drop
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_cancel
@@ -146,6 +151,7 @@ fun LoginScreen(
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() },
                 )
 
                 Text(
@@ -208,11 +214,8 @@ fun LoginScreen(
                             onClick = { onEnvironmentChanged(env) },
                             selected = uiState.environment == env,
                             label = {
-                                Text(
+                                SegmentLabel(
                                     text = env.name,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             },
@@ -222,36 +225,20 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = uiState.rememberCredentials,
-                        onCheckedChange = onRememberChanged,
-                    )
-                    Text(
-                        text = stringResource(Res.string.login_remember_credentials),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                CheckboxRow(
+                    text = stringResource(Res.string.login_remember_credentials),
+                    checked = uiState.rememberCredentials,
+                    onCheckedChange = onRememberChanged,
+                )
 
                 // Only remembered credentials can be guarded, and only where the OS supports it
                 // (Android / iOS).
                 if (uiState.biometricsAvailable && uiState.rememberCredentials) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = uiState.requireBiometrics,
-                            onCheckedChange = onRequireBiometricsChanged,
-                        )
-                        Text(
-                            text = stringResource(Res.string.login_require_biometrics),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    CheckboxRow(
+                        text = stringResource(Res.string.login_require_biometrics),
+                        checked = uiState.requireBiometrics,
+                        onCheckedChange = onRequireBiometricsChanged,
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -259,16 +246,12 @@ fun LoginScreen(
                 Button(
                     onClick = onLoginClick,
                     enabled = !uiState.isLoading,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Text(stringResource(Res.string.login_sign_in))
-                    }
+                    LoadingButtonContent(
+                        text = stringResource(Res.string.login_sign_in),
+                        loading = uiState.isLoading,
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(48.dp))
@@ -276,6 +259,26 @@ fun LoginScreen(
 
             LoadingOverlay(isLoading = uiState.isLoading)
         }
+    }
+}
+
+/** A checkbox switched by its whole row, so screen readers read it with its [text]. */
+@Composable
+private fun CheckboxRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(
+                    value = checked,
+                    role = Role.Checkbox,
+                    onValueChange = onCheckedChange,
+                ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -21,21 +21,31 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterCurrencyStyle
 import platform.Foundation.NSNumberFormatterDecimalStyle
+import platform.Foundation.NSNumberFormatterStyle
 
 actual object CurrencyFormatter {
+    private val plLocale = NSLocale(localeIdentifier = "pl_PL")
+
+    /** Creating a formatter is slow. It is safe to use from any thread while it isn't changed. */
+    private val numberFormatter = twoFractionDigitsFormatter(NSNumberFormatterDecimalStyle)
+
     actual fun format(amount: Double, currencyCode: String, hideCurrencySymbol: Boolean): String {
         val formatter =
-            NSNumberFormatter().apply {
-                locale = NSLocale(localeIdentifier = "pl_PL")
-                minimumFractionDigits = 2u
-                maximumFractionDigits = 2u
-                if (hideCurrencySymbol) {
-                    numberStyle = NSNumberFormatterDecimalStyle
-                } else {
-                    numberStyle = NSNumberFormatterCurrencyStyle
+            if (hideCurrencySymbol) {
+                numberFormatter
+            } else {
+                twoFractionDigitsFormatter(NSNumberFormatterCurrencyStyle).apply {
                     this.currencyCode = currencyCode
                 }
             }
         return formatter.stringFromNumber(NSNumber(double = amount)) ?: amount.toString()
     }
+
+    private fun twoFractionDigitsFormatter(style: NSNumberFormatterStyle): NSNumberFormatter =
+        NSNumberFormatter().apply {
+            locale = plLocale
+            minimumFractionDigits = 2u
+            maximumFractionDigits = 2u
+            numberStyle = style
+        }
 }

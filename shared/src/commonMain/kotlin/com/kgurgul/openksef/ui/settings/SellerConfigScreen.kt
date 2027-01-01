@@ -18,14 +18,16 @@ package com.kgurgul.openksef.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,8 +41,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kgurgul.openksef.common.ObserveAsEvents
-import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
+import com.kgurgul.openksef.ui.components.FormTextField
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
 import openksef.shared.generated.resources.Res
@@ -110,76 +112,70 @@ fun SellerConfigScreen(
     ) { padding ->
         Column(
             modifier =
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
         ) {
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.name,
                 onValueChange = onNameChanged,
-                label = { Text(stringResource(Res.string.seller_config_name)) },
-                singleLine = true,
+                label = stringResource(Res.string.seller_config_name),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.address,
                 onValueChange = onAddressChanged,
-                label = { Text(stringResource(Res.string.seller_config_address)) },
-                supportingText = { Text(stringResource(Res.string.address_hint)) },
+                label = stringResource(Res.string.seller_config_address),
+                supportingText = stringResource(Res.string.address_hint),
+                singleLine = false,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.placeOfIssue,
                 onValueChange = onPlaceOfIssueChanged,
-                label = { Text(stringResource(Res.string.place_of_issue)) },
-                singleLine = true,
+                label = stringResource(Res.string.place_of_issue),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.regon,
                 onValueChange = onRegonChanged,
-                label = { Text(stringResource(Res.string.regon)) },
-                isError = uiState.regonError != null,
-                supportingText = uiState.regonError?.let { { Text(it.asString()) } },
+                label = stringResource(Res.string.regon),
+                error = uiState.regonError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(24.dp))
             SectionHeader(stringResource(Res.string.bank_account_section))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.bankAccount,
                 onValueChange = onBankAccountChanged,
-                label = { Text(stringResource(Res.string.bank_account_number)) },
-                isError = uiState.bankAccountError != null,
-                supportingText = uiState.bankAccountError?.let { { Text(it.asString()) } },
+                label = stringResource(Res.string.bank_account_number),
+                error = uiState.bankAccountError,
                 keyboardOptions =
                     KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.bankSwift,
                 onValueChange = onBankSwiftChanged,
-                label = { Text(stringResource(Res.string.bank_swift)) },
-                isError = uiState.bankSwiftError != null,
-                supportingText = uiState.bankSwiftError?.let { { Text(it.asString()) } },
+                label = stringResource(Res.string.bank_swift),
+                error = uiState.bankSwiftError,
                 keyboardOptions =
                     KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.bankName,
                 onValueChange = onBankNameChanged,
-                label = { Text(stringResource(Res.string.bank_name)) },
-                singleLine = true,
+                label = stringResource(Res.string.bank_name),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(24.dp))

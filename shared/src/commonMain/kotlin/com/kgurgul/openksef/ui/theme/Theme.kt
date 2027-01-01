@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 /*
@@ -116,6 +117,10 @@ fun OpenKsefTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composab
         colorScheme = colorScheme,
         typography = ksefTypography(),
         shapes = KsefShapes,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalMonoFontFamily provides jetBrainsMonoFamily(),
+            content = content,
+        )
+    }
 }

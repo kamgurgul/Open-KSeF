@@ -29,13 +29,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.domain.invoice.BuyerIdType
@@ -49,12 +55,17 @@ import com.kgurgul.openksef.domain.money.Money
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
 import com.kgurgul.openksef.ui.components.BottomActionBar
 import com.kgurgul.openksef.ui.components.DateField
+import com.kgurgul.openksef.ui.components.FieldRow
+import com.kgurgul.openksef.ui.components.FormFieldFocus
+import com.kgurgul.openksef.ui.components.FormTextField
 import com.kgurgul.openksef.ui.components.LoadingOverlay
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
+import com.kgurgul.openksef.ui.components.SegmentLabel
+import com.kgurgul.openksef.ui.components.errorSemantics
+import com.kgurgul.openksef.ui.components.formField
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_cancel
-import openksef.shared.generated.resources.action_delete
 import openksef.shared.generated.resources.action_ok
 import openksef.shared.generated.resources.address_hint
 import openksef.shared.generated.resources.amount_pln
@@ -81,6 +92,7 @@ import openksef.shared.generated.resources.send_invoice_buyer_country
 import openksef.shared.generated.resources.send_invoice_buyer_eu_vat
 import openksef.shared.generated.resources.send_invoice_buyer_type_eu
 import openksef.shared.generated.resources.send_invoice_buyer_type_nip
+import openksef.shared.generated.resources.send_invoice_delete_template
 import openksef.shared.generated.resources.send_invoice_description
 import openksef.shared.generated.resources.send_invoice_details
 import openksef.shared.generated.resources.send_invoice_due_date
@@ -101,6 +113,7 @@ import openksef.shared.generated.resources.send_invoice_payment_method
 import openksef.shared.generated.resources.send_invoice_payment_term_days
 import openksef.shared.generated.resources.send_invoice_quantity
 import openksef.shared.generated.resources.send_invoice_reference_number_label
+import openksef.shared.generated.resources.send_invoice_remove_item
 import openksef.shared.generated.resources.send_invoice_reverse_charge
 import openksef.shared.generated.resources.send_invoice_reverse_charge_hint
 import openksef.shared.generated.resources.send_invoice_reverse_charge_required
@@ -142,6 +155,13 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         }
     }
 
+    val fieldFocus = remember { FormFieldFocus() }
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is SendInvoiceEvent.InvalidForm -> fieldFocus.request(event.field)
+        }
+    }
+
     SendInvoiceScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
@@ -177,6 +197,7 @@ fun SendInvoiceScreen(viewModel: SendInvoiceViewModel, onNavigateBack: () -> Uni
         onConfirmSendClick = viewModel::onConfirmSendClick,
         onDismissConfirmation = viewModel::onDismissConfirmation,
         snackbarHostState = snackbarHostState,
+        fieldFocus = fieldFocus,
     )
 }
 
@@ -216,6 +237,7 @@ fun SendInvoiceScreen(
     onConfirmSendClick: () -> Unit,
     onDismissConfirmation: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    fieldFocus: FormFieldFocus = remember { FormFieldFocus() },
 ) {
     var showSaveTemplateDialog by remember { mutableStateOf(false) }
 
@@ -236,26 +258,14 @@ fun SendInvoiceScreen(
             text = {
                 Column {
                     Text(stringResource(Res.string.send_invoice_sent_message))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(Res.string.send_invoice_reference_number_label),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    Text(
-                        text = uiState.sentReferenceNumber,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                    SentNumber(
+                        label = stringResource(Res.string.send_invoice_reference_number_label),
+                        number = uiState.sentReferenceNumber,
                     )
                     if (uiState.sentKsefNumber.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(Res.string.send_invoice_ksef_number_label),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Text(
-                            text = uiState.sentKsefNumber,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
+                        SentNumber(
+                            label = stringResource(Res.string.send_invoice_ksef_number_label),
+                            number = uiState.sentKsefNumber,
                         )
                     }
                 }
@@ -297,8 +307,11 @@ fun SendInvoiceScreen(
                 modifier =
                     Modifier.fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 16.dp)
+                        // The bottom bar already covers a part of the keyboard's height.
+                        .consumeWindowInsets(padding)
+                        .imePadding()
                         .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -322,44 +335,35 @@ fun SendInvoiceScreen(
 
                 // Seller section
                 SectionHeader(stringResource(Res.string.send_invoice_seller))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.sellerNip,
                     onValueChange = {},
-                    label = { Text(stringResource(Res.string.login_nip_label)) },
+                    label = stringResource(Res.string.login_nip_label),
                     readOnly = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.sellerName,
                     onValueChange = onSellerNameChanged,
-                    label = { Text(stringResource(Res.string.send_invoice_name)) },
-                    isError =
-                        uiState.validationErrors.containsKey(
-                            SendInvoiceViewModel.FIELD_SELLER_NAME
-                        ),
-                    supportingText =
-                        uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_NAME]?.let {
-                            { Text(it.asString()) }
-                        },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.send_invoice_name),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_NAME],
+                    singleLine = false,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_SELLER_NAME),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.sellerAddress,
                     onValueChange = onSellerAddressChanged,
-                    isError =
-                        uiState.validationErrors.containsKey(
-                            SendInvoiceViewModel.FIELD_SELLER_ADDRESS
-                        ),
-                    supportingText = {
-                        Text(
-                            uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_ADDRESS]
-                                ?.asString() ?: stringResource(Res.string.address_hint)
-                        )
-                    },
-                    label = { Text(stringResource(Res.string.send_invoice_address)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.send_invoice_address),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_ADDRESS],
+                    supportingText = stringResource(Res.string.address_hint),
+                    singleLine = false,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_SELLER_ADDRESS),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 FormTextField(
@@ -368,7 +372,9 @@ fun SendInvoiceScreen(
                     label = stringResource(Res.string.regon),
                     error = uiState.validationErrors[SendInvoiceViewModel.FIELD_SELLER_REGON],
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_SELLER_REGON),
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -388,18 +394,25 @@ fun SendInvoiceScreen(
                             label = stringResource(Res.string.login_nip_label),
                             error = uiState.validationErrors[SendInvoiceViewModel.FIELD_BUYER_NIP],
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .formField(fieldFocus, SendInvoiceViewModel.FIELD_BUYER_NIP),
                         )
 
                     BuyerIdType.EU_VAT ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FieldRow { fieldModifier ->
                             EuCountrySelector(
-                                selected = uiState.buyerEuCountryCode,
+                                selectedCode = uiState.buyerEuCountryCode,
                                 onSelected = onBuyerEuCountryChanged,
                                 error =
                                     uiState.validationErrors[
                                             SendInvoiceViewModel.FIELD_BUYER_EU_COUNTRY],
-                                modifier = Modifier.weight(0.4f),
+                                modifier =
+                                    fieldModifier(0.4f)
+                                        .formField(
+                                            fieldFocus,
+                                            SendInvoiceViewModel.FIELD_BUYER_EU_COUNTRY,
+                                        ),
                             )
                             FormTextField(
                                 value = uiState.buyerEuVatNumber,
@@ -412,29 +425,33 @@ fun SendInvoiceScreen(
                                     KeyboardOptions(
                                         capitalization = KeyboardCapitalization.Characters
                                     ),
-                                modifier = Modifier.weight(0.6f),
+                                modifier =
+                                    fieldModifier(0.6f)
+                                        .formField(
+                                            fieldFocus,
+                                            SendInvoiceViewModel.FIELD_BUYER_EU_VAT,
+                                        ),
                             )
                         }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.buyerName,
                     onValueChange = onBuyerNameChanged,
-                    label = { Text(stringResource(Res.string.send_invoice_name)) },
-                    isError =
-                        uiState.validationErrors.containsKey(SendInvoiceViewModel.FIELD_BUYER_NAME),
-                    supportingText =
-                        uiState.validationErrors[SendInvoiceViewModel.FIELD_BUYER_NAME]?.let {
-                            { Text(it.asString()) }
-                        },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.send_invoice_name),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_BUYER_NAME],
+                    singleLine = false,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_BUYER_NAME),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.buyerAddress,
                     onValueChange = onBuyerAddressChanged,
-                    label = { Text(stringResource(Res.string.send_invoice_address)) },
-                    supportingText = { Text(stringResource(Res.string.address_hint)) },
+                    label = stringResource(Res.string.send_invoice_address),
+                    supportingText = stringResource(Res.string.address_hint),
+                    singleLine = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -442,24 +459,19 @@ fun SendInvoiceScreen(
 
                 // Invoice details
                 SectionHeader(stringResource(Res.string.send_invoice_details))
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.invoiceNumber,
                     onValueChange = onInvoiceNumberChanged,
-                    label = { Text(stringResource(Res.string.send_invoice_number)) },
-                    isError =
-                        uiState.validationErrors.containsKey(
-                            SendInvoiceViewModel.FIELD_INVOICE_NUMBER
-                        ),
+                    label = stringResource(Res.string.send_invoice_number),
+                    error = uiState.validationErrors[SendInvoiceViewModel.FIELD_INVOICE_NUMBER],
                     supportingText =
-                        invoiceNumberSupportingText(
-                            error =
-                                uiState.validationErrors[SendInvoiceViewModel.FIELD_INVOICE_NUMBER],
-                            suggestion =
-                                uiState.invoiceNumberSuggestion?.takeIf {
-                                    it.number == uiState.invoiceNumber
-                                },
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
+                        uiState.invoiceNumberSuggestion
+                            ?.takeIf { it.number == uiState.invoiceNumber }
+                            ?.let { suggestionText(it) },
+                    singleLine = false,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_INVOICE_NUMBER),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 DateField(
@@ -467,14 +479,15 @@ fun SendInvoiceScreen(
                     onDateChanged = onIssueDateChanged,
                     label = stringResource(Res.string.send_invoice_issue_date),
                     error = uiState.validationErrors[SendInvoiceViewModel.FIELD_ISSUE_DATE],
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_ISSUE_DATE),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 FormTextField(
                     value = uiState.placeOfIssue,
                     onValueChange = onPlaceOfIssueChanged,
                     label = stringResource(Res.string.place_of_issue),
-                    error = null,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -488,6 +501,7 @@ fun SendInvoiceScreen(
                         text = itemsError.asString(),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
 
@@ -498,6 +512,12 @@ fun SendInvoiceScreen(
                         canRemove = uiState.items.size > 1,
                         onUpdate = { onUpdateItem(index, it) },
                         onRemove = { onRemoveItem(index) },
+                        descriptionModifier =
+                            if (index == 0) {
+                                Modifier.formField(fieldFocus, SendInvoiceViewModel.FIELD_ITEMS)
+                            } else {
+                                Modifier
+                            },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -533,6 +553,7 @@ fun SendInvoiceScreen(
                     onBankAccountChanged = onBankAccountChanged,
                     onBankSwiftChanged = onBankSwiftChanged,
                     onBankNameChanged = onBankNameChanged,
+                    fieldFocus = fieldFocus,
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -550,6 +571,7 @@ private fun LineItemCard(
     canRemove: Boolean,
     onUpdate: (InvoiceLineItemUi) -> Unit,
     onRemove: () -> Unit,
+    descriptionModifier: Modifier = Modifier,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -565,67 +587,59 @@ private fun LineItemCard(
                     text = stringResource(Res.string.send_invoice_item_index, index + 1),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
                 )
                 if (canRemove) {
                     IconButton(onClick = onRemove) {
                         Icon(
                             Icons.Default.Delete,
-                            contentDescription = stringResource(Res.string.action_delete),
+                            contentDescription =
+                                stringResource(Res.string.send_invoice_remove_item, index + 1),
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
             }
 
-            OutlinedTextField(
+            FormTextField(
                 value = item.description,
                 onValueChange = { onUpdate(item.copy(description = it)) },
-                label = { Text(stringResource(Res.string.send_invoice_description)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+                label = stringResource(Res.string.send_invoice_description),
+                modifier = descriptionModifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
+            FieldRow { fieldModifier ->
+                FormTextField(
                     value = item.quantity,
                     onValueChange = { onUpdate(item.copy(quantity = it)) },
-                    label = { Text(stringResource(Res.string.send_invoice_quantity)) },
+                    label = stringResource(Res.string.send_invoice_quantity),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
+                    modifier = fieldModifier(1f),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = item.unit,
                     onValueChange = { onUpdate(item.copy(unit = it)) },
-                    label = { Text(stringResource(Res.string.send_invoice_unit)) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
+                    label = stringResource(Res.string.send_invoice_unit),
+                    modifier = fieldModifier(1f),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = item.unitPrice,
                     onValueChange = { onUpdate(item.copy(unitPrice = it)) },
-                    label = { Text(stringResource(Res.string.send_invoice_unit_price)) },
+                    label = stringResource(Res.string.send_invoice_unit_price),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
+                    modifier = fieldModifier(1f),
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            FieldRow { fieldModifier ->
                 VatRateSelector(
                     selectedRate = item.vatRate,
                     onRateSelected = { onUpdate(item.copy(vatRate = it)) },
-                    modifier = Modifier.weight(1f),
+                    modifier = fieldModifier(1f),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = fieldModifier(1f)) {
                     Text(
                         text =
                             stringResource(
@@ -700,6 +714,7 @@ private fun VatRateSelector(
                         onRateSelected(rate)
                         expanded = false
                     },
+                    modifier = Modifier.semantics { selected = rate == selectedRate },
                 )
             }
         }
@@ -745,7 +760,7 @@ private fun BuyerIdTypeSelector(selected: BuyerIdType, onSelected: (BuyerIdType)
                 onClick = { onSelected(type) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
             ) {
-                Text(
+                SegmentLabel(
                     stringResource(
                         when (type) {
                             BuyerIdType.NIP -> Res.string.send_invoice_buyer_type_nip
@@ -761,7 +776,7 @@ private fun BuyerIdTypeSelector(selected: BuyerIdType, onSelected: (BuyerIdType)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EuCountrySelector(
-    selected: String,
+    selectedCode: String,
     onSelected: (String) -> Unit,
     error: UiText?,
     modifier: Modifier = Modifier,
@@ -774,7 +789,7 @@ private fun EuCountrySelector(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = selected,
+            value = selectedCode,
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(Res.string.send_invoice_buyer_country)) },
@@ -783,6 +798,7 @@ private fun EuCountrySelector(
             supportingText = error?.let { { Text(it.asString()) } },
             modifier =
                 Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .errorSemantics(error?.asString())
                     .fillMaxWidth(),
             singleLine = true,
         )
@@ -794,6 +810,7 @@ private fun EuCountrySelector(
                         onSelected(code)
                         expanded = false
                     },
+                    modifier = Modifier.semantics { selected = code == selectedCode },
                 )
             }
         }
@@ -846,6 +863,7 @@ private fun PaymentSection(
     onBankAccountChanged: (String) -> Unit,
     onBankSwiftChanged: (String) -> Unit,
     onBankNameChanged: (String) -> Unit,
+    fieldFocus: FormFieldFocus,
 ) {
     val errors = uiState.validationErrors
     val upperCase = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
@@ -861,27 +879,33 @@ private fun PaymentSection(
                 onDateChanged = onPaymentDateChanged,
                 label = stringResource(Res.string.send_invoice_payment_date),
                 error = errors[SendInvoiceViewModel.FIELD_PAYMENT_DATE],
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .formField(fieldFocus, SendInvoiceViewModel.FIELD_PAYMENT_DATE),
             )
         }
 
         PaymentStatusOption.PARTIALLY_PAID -> {
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldRow { fieldModifier ->
                 FormTextField(
                     value = uiState.paidAmount,
                     onValueChange = onPaidAmountChanged,
                     label = stringResource(Res.string.send_invoice_paid_amount),
                     error = errors[SendInvoiceViewModel.FIELD_PAID_AMOUNT],
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
+                    modifier =
+                        fieldModifier(1f)
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_PAID_AMOUNT),
                 )
                 DateField(
                     isoDate = uiState.paymentDate,
                     onDateChanged = onPaymentDateChanged,
                     label = stringResource(Res.string.send_invoice_payment_date),
                     error = errors[SendInvoiceViewModel.FIELD_PAYMENT_DATE],
-                    modifier = Modifier.weight(1f),
+                    modifier =
+                        fieldModifier(1f)
+                            .formField(fieldFocus, SendInvoiceViewModel.FIELD_PAYMENT_DATE),
                 )
             }
         }
@@ -893,11 +917,15 @@ private fun PaymentSection(
         label = stringResource(Res.string.send_invoice_due_date),
         error = errors[SendInvoiceViewModel.FIELD_DUE_DATE],
         clearable = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier.fillMaxWidth().formField(fieldFocus, SendInvoiceViewModel.FIELD_DUE_DATE),
     )
     PaymentTermSelector(selected = uiState.paymentTerm, onClick = onPaymentTermClick)
     Spacer(modifier = Modifier.height(8.dp))
-    PaymentMethodSelector(selected = uiState.paymentMethod, onSelected = onPaymentMethodChanged)
+    PaymentMethodSelector(
+        selectedMethod = uiState.paymentMethod,
+        onSelected = onPaymentMethodChanged,
+    )
     if (uiState.paymentMethod == PaymentMethod.TRANSFER) {
         Spacer(modifier = Modifier.height(8.dp))
         FormTextField(
@@ -906,24 +934,26 @@ private fun PaymentSection(
             label = stringResource(Res.string.bank_account_number),
             error = errors[SendInvoiceViewModel.FIELD_BANK_ACCOUNT],
             keyboardOptions = upperCase,
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .formField(fieldFocus, SendInvoiceViewModel.FIELD_BANK_ACCOUNT),
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldRow { fieldModifier ->
             FormTextField(
                 value = uiState.bankSwift,
                 onValueChange = onBankSwiftChanged,
                 label = stringResource(Res.string.bank_swift),
                 error = errors[SendInvoiceViewModel.FIELD_BANK_SWIFT],
                 keyboardOptions = upperCase,
-                modifier = Modifier.weight(1f),
+                modifier =
+                    fieldModifier(1f).formField(fieldFocus, SendInvoiceViewModel.FIELD_BANK_SWIFT),
             )
             FormTextField(
                 value = uiState.bankName,
                 onValueChange = onBankNameChanged,
                 label = stringResource(Res.string.bank_name),
-                error = null,
-                modifier = Modifier.weight(1f),
+                modifier = fieldModifier(1f),
             )
         }
     }
@@ -960,7 +990,7 @@ private fun PaymentStatusSelector(
                 onClick = { onSelected(status) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
             ) {
-                Text(
+                SegmentLabel(
                     text =
                         stringResource(
                             when (status) {
@@ -969,9 +999,7 @@ private fun PaymentStatusSelector(
                                 PaymentStatusOption.PARTIALLY_PAID ->
                                     Res.string.payment_status_partially_paid
                             }
-                        ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                        )
                 )
             }
         }
@@ -980,7 +1008,10 @@ private fun PaymentStatusSelector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentMethodSelector(selected: PaymentMethod, onSelected: (PaymentMethod) -> Unit) {
+private fun PaymentMethodSelector(
+    selectedMethod: PaymentMethod,
+    onSelected: (PaymentMethod) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
@@ -989,7 +1020,7 @@ private fun PaymentMethodSelector(selected: PaymentMethod, onSelected: (PaymentM
         modifier = Modifier.fillMaxWidth(),
     ) {
         OutlinedTextField(
-            value = stringResource(selected.labelResource()),
+            value = stringResource(selectedMethod.labelResource()),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(Res.string.send_invoice_payment_method)) },
@@ -1007,6 +1038,7 @@ private fun PaymentMethodSelector(selected: PaymentMethod, onSelected: (PaymentM
                         onSelected(method)
                         expanded = false
                     },
+                    modifier = Modifier.semantics { selected = method == selectedMethod },
                 )
             }
         }
@@ -1024,51 +1056,16 @@ internal fun PaymentMethod.labelResource(): StringResource =
         PaymentMethod.MOBILE -> Res.string.payment_method_mobile
     }
 
-/** The validation error, or where the proposed number comes from while it is unchanged. */
-private fun invoiceNumberSupportingText(
-    error: UiText?,
-    suggestion: InvoiceNumberSuggestion?,
-): (@Composable () -> Unit)? =
-    when {
-        error != null -> {
-            { Text(error.asString()) }
-        }
-        suggestion != null -> {
-            {
-                Text(
-                    stringResource(
-                        if (suggestion.isBasedOnIssuedInvoices) {
-                            Res.string.send_invoice_number_suggested
-                        } else {
-                            Res.string.send_invoice_number_suggested_unchecked
-                        }
-                    )
-                )
-            }
-        }
-        else -> null
-    }
-
+/** Where the proposed invoice number comes from. */
 @Composable
-private fun FormTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    error: UiText?,
-    modifier: Modifier = Modifier,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        isError = error != null,
-        supportingText = error?.let { { Text(it.asString()) } },
-        keyboardOptions = keyboardOptions,
-        singleLine = true,
-        modifier = modifier,
+private fun suggestionText(suggestion: InvoiceNumberSuggestion): String =
+    stringResource(
+        if (suggestion.isBasedOnIssuedInvoices) {
+            Res.string.send_invoice_number_suggested
+        } else {
+            Res.string.send_invoice_number_suggested_unchecked
+        }
     )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1108,6 +1105,7 @@ private fun TemplateSelector(
                         onTemplateSelected(template)
                         expanded = false
                     },
+                    modifier = Modifier.semantics { selected = template.id == selectedTemplateId },
                     trailingIcon = {
                         IconButton(
                             onClick = {
@@ -1117,7 +1115,11 @@ private fun TemplateSelector(
                         ) {
                             Icon(
                                 Icons.Default.Delete,
-                                contentDescription = stringResource(Res.string.action_delete),
+                                contentDescription =
+                                    stringResource(
+                                        Res.string.send_invoice_delete_template,
+                                        template.name,
+                                    ),
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -1135,11 +1137,10 @@ private fun SaveTemplateDialog(onDismiss: () -> Unit, onConfirm: (String) -> Uni
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.send_invoice_save_template)) },
         text = {
-            OutlinedTextField(
+            FormTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text(stringResource(Res.string.send_invoice_template_name)) },
-                singleLine = true,
+                label = stringResource(Res.string.send_invoice_template_name),
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -1170,36 +1171,47 @@ private fun TotalsCard(items: List<InvoiceLineItemUi>) {
                 text = stringResource(Res.string.send_invoice_summary),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(Res.string.send_invoice_total_net))
-                Text(stringResource(Res.string.amount_pln, totalNet.toFormattedString()))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(Res.string.send_invoice_total_vat))
-                Text(stringResource(Res.string.amount_pln, totalVat.toFormattedString()))
-            }
+            TotalRow(stringResource(Res.string.send_invoice_total_net), totalNet)
+            TotalRow(stringResource(Res.string.send_invoice_total_vat), totalVat)
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    stringResource(Res.string.send_invoice_total_gross),
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(Res.string.amount_pln, totalGross.toFormattedString()),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            TotalRow(
+                label = stringResource(Res.string.send_invoice_total_gross),
+                value = totalGross,
+                fontWeight = FontWeight.Bold,
+            )
         }
+    }
+}
+
+/** A total, read together with its label. */
+@Composable
+private fun TotalRow(label: String, value: Money, fontWeight: FontWeight? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(text = label, fontWeight = fontWeight)
+        Text(
+            text = stringResource(Res.string.amount_pln, value.toFormattedString()),
+            fontWeight = fontWeight,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** A number given to the sent invoice, read together with its label. */
+@Composable
+private fun SentNumber(label: String, number: String) {
+    Column(modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {}) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = number,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }

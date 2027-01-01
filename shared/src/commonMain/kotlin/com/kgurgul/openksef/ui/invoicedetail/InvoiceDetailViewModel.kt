@@ -143,6 +143,12 @@ class InvoiceDetailViewModel(
         load()
     }
 
+    /** Loads the invoice again after it failed to load. */
+    fun onRetryClick() {
+        if (invoiceLoad.value.isLoading || invoiceLoad.value.invoiceXml != null) return
+        load()
+    }
+
     fun onRetryPdfClick() {
         val xml = invoiceLoad.value.invoiceXml ?: return
         if (pdfState.value.isLoading) return

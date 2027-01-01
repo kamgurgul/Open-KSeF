@@ -73,6 +73,17 @@ final class LiquidGlassNavigationViewController: UIViewController, IosNativeNavi
         setNeedsStatusBarAppearanceUpdate()
     }
 
+    /// The two-finger scrub of VoiceOver goes back while a native element is focused. Compose
+    /// handles it for its own elements.
+    override func accessibilityPerformEscape() -> Bool {
+        let barButtonId = navigationBarButtons.filter(\.value.isTop)
+            .max { $0.value.sequence < $1.value.sequence }?.key
+        let buttonId = buttons.first { $0.value.isUserInteractionEnabled }?.key
+        guard let id = barButtonId ?? buttonId, let action = buttonActions[id] else { return false }
+        action()
+        return true
+    }
+
     // MARK: - IosNativeNavigationRenderer
 
     func setDarkTheme(isDarkTheme: Bool) {
@@ -190,6 +201,9 @@ final class LiquidGlassNavigationViewController: UIViewController, IosNativeNavi
             primaryAction: UIAction { [weak self] _ in self?.buttonActions[id]?() }
         )
         button.tintColor = .label
+        // The icon doesn't grow with the text size, a long press shows it enlarged instead.
+        button.showsLargeContentViewer = true
+        button.addInteraction(UILargeContentViewerInteraction())
         buttons[id] = button
         // Above the bars, so the button gets the touches
         view.addSubview(button)
@@ -319,6 +333,12 @@ private final class NavigationBarTitle {
 private final class PassthroughView: UIView {
     var passesThrough: (UIView) -> Bool = { _ in false }
     var target: () -> UIView? = { nil }
+
+    /// VoiceOver reads the navigation elements, which lie above the content, before the content.
+    override var accessibilityElements: [Any]? {
+        get { subviews.reversed().filter { !$0.isHidden && $0.alpha > 0 } }
+        set {}
+    }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)

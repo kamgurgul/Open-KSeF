@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Store
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -46,9 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kgurgul.openksef.common.ObserveAsEvents
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
+import com.kgurgul.openksef.ui.components.LoadingIndicator
 import com.kgurgul.openksef.ui.components.PrimaryTopAppBar
 import com.kgurgul.openksef.ui.components.SectionHeader
-import com.kgurgul.openksef.ui.theme.jetBrainsMonoFamily
+import com.kgurgul.openksef.ui.theme.LocalMonoFontFamily
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_logout
 import openksef.shared.generated.resources.login_environment_label
@@ -114,7 +114,7 @@ fun SettingsScreen(
                     supportingContent = {
                         Text(
                             text = uiState.nip.ifBlank { unknown },
-                            fontFamily = jetBrainsMonoFamily(),
+                            fontFamily = LocalMonoFontFamily.current,
                         )
                     },
                     leadingContent = { Icon(Icons.Default.Badge, contentDescription = null) },
@@ -168,7 +168,7 @@ private fun LogoutItem(isLoggingOut: Boolean, onClick: () -> Unit) {
         enabled = !isLoggingOut,
         leadingContent = {
             if (isLoggingOut) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                LoadingIndicator(modifier = Modifier.size(24.dp))
             } else {
                 Icon(
                     Icons.AutoMirrored.Filled.Logout,

@@ -19,21 +19,24 @@ package com.kgurgul.openksef.ui.login
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kgurgul.openksef.common.BiometricIcon
+import com.kgurgul.openksef.ui.components.LoadingButtonContent
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.biometric_lock_description
 import openksef.shared.generated.resources.biometric_lock_title
@@ -54,7 +57,7 @@ fun BiometricLockContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 24.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -64,7 +67,8 @@ fun BiometricLockContent(
             text = stringResource(Res.string.biometric_lock_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 24.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 24.dp).semantics { heading() },
         )
 
         Text(
@@ -78,16 +82,12 @@ fun BiometricLockContent(
         Button(
             onClick = onUnlockClick,
             enabled = !isLoading,
-            modifier = Modifier.fillMaxWidth().padding(top = 32.dp).height(50.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 32.dp).heightIn(min = 50.dp),
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Text(stringResource(Res.string.biometric_unlock))
-            }
+            LoadingButtonContent(
+                text = stringResource(Res.string.biometric_unlock),
+                loading = isLoading,
+            )
         }
 
         TextButton(onClick = onUseCredentialsClick, enabled = !isLoading) {

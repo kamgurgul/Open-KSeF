@@ -28,8 +28,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,11 +43,13 @@ import com.kgurgul.openksef.common.UiText
 import com.kgurgul.openksef.common.asString
 import com.kgurgul.openksef.ui.components.BackNavigationIconButton
 import com.kgurgul.openksef.ui.components.BottomActionBar
+import com.kgurgul.openksef.ui.components.LoadingIndicator
 import com.kgurgul.openksef.ui.components.appTopAppBarColors
 import openksef.shared.generated.resources.Res
 import openksef.shared.generated.resources.action_download_pdf
 import openksef.shared.generated.resources.action_export_pdf
 import openksef.shared.generated.resources.action_retry
+import openksef.shared.generated.resources.error_load_invoice
 import openksef.shared.generated.resources.invoice_detail_tab_pdf
 import openksef.shared.generated.resources.invoice_detail_tab_xml
 import openksef.shared.generated.resources.invoice_detail_xml_title
@@ -85,6 +90,7 @@ fun InvoiceDetailScreen(viewModel: InvoiceDetailViewModel, onNavigateBack: () ->
         onNavigateBack = onNavigateBack,
         onExportPdfClick = viewModel::onExportPdfClick,
         onDownloadClick = viewModel::onDownloadClick,
+        onRetryClick = viewModel::onRetryClick,
         onRetryPdfClick = viewModel::onRetryPdfClick,
         snackbarHostState = snackbarHostState,
     )
@@ -96,6 +102,7 @@ fun InvoiceDetailScreen(
     onNavigateBack: () -> Unit,
     onExportPdfClick: () -> Unit,
     onDownloadClick: () -> Unit,
+    onRetryClick: () -> Unit,
     onRetryPdfClick: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -108,7 +115,10 @@ fun InvoiceDetailScreen(
                     Text(
                         text = uiState.ksefReferenceNumber,
                         maxLines = 1,
+                        // Both ends of the number matter: the seller's NIP and the checksum.
+                        overflow = TextOverflow.MiddleEllipsis,
                         style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.semantics { heading() },
                     )
                 },
                 navigationIcon = {
@@ -149,10 +159,14 @@ fun InvoiceDetailScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                uiState.isLoading ->
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                uiState.isLoading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center))
 
-                uiState.invoiceXml == null -> Unit
+                uiState.invoiceXml == null ->
+                    LoadError(
+                        message = stringResource(Res.string.error_load_invoice),
+                        onRetryClick = onRetryClick,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
 
                 uiState.canPreviewPdf ->
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -206,27 +220,35 @@ private fun PdfTabContent(
 ) {
     Box(modifier = modifier) {
         when {
-            uiState.isPdfLoading ->
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            uiState.isPdfLoading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center))
 
             uiState.pdfBytes != null ->
                 PdfDocumentView(pdfBytes = uiState.pdfBytes, modifier = Modifier.fillMaxSize())
 
             else ->
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.pdf_preview_error),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(onClick = onRetryPdfClick) {
-                        Text(text = stringResource(Res.string.action_retry))
-                    }
-                }
+                LoadError(
+                    message = stringResource(Res.string.pdf_preview_error),
+                    onRetryClick = onRetryPdfClick,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+        }
+    }
+}
+
+@Composable
+private fun LoadError(message: String, onRetryClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = message,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onRetryClick) {
+            Text(text = stringResource(Res.string.action_retry))
         }
     }
 }
@@ -238,6 +260,7 @@ private fun XmlContent(invoiceXml: String, modifier: Modifier = Modifier) {
             text = stringResource(Res.string.invoice_detail_xml_title),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(modifier = Modifier.height(8.dp))
         val verticalScrollState = rememberScrollState()

@@ -182,6 +182,41 @@ class SendInvoiceViewModelTest {
     }
 
     @Test
+    fun send_invalidForm_reportsTheTopmostInvalidField() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onBuyerNameChanged("")
+        viewModel.onIssueDateChanged("")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSendClick()
+
+        assertEquals(
+            SendInvoiceEvent.InvalidForm(SendInvoiceViewModel.FIELD_BUYER_NAME),
+            viewModel.events.first(),
+        )
+    }
+
+    @Test
+    fun send_invalidPayment_reportsThePaymentFieldAboveTheDueDate() = runTest {
+        val viewModel = createViewModel(SELLER_WITH_BANK)
+        collectUiState(viewModel)
+        fillValidDomesticForm(viewModel)
+        viewModel.onPaymentStatusChanged(PaymentStatusOption.PAID)
+        viewModel.onPaymentDateChanged("21.10.2026")
+        viewModel.onDueDateChanged("tomorrow")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSendClick()
+
+        assertEquals(
+            SendInvoiceEvent.InvalidForm(SendInvoiceViewModel.FIELD_PAYMENT_DATE),
+            viewModel.events.first(),
+        )
+    }
+
+    @Test
     fun send_invalidIssueDate_setsValidationErrorAndSkipsSending() = runTest {
         val viewModel =
             createViewModel(SellerConfig(name = "ACME Sp. z o.o.", address = "ul. Testowa 1"))

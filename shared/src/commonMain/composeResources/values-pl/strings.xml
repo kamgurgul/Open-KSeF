@@ -9,7 +9,6 @@
     <string name="action_back">Wróć</string>
     <string name="action_refresh">Odśwież</string>
     <string name="action_logout">Wyloguj</string>
-    <string name="action_delete">Usuń</string>
     <string name="action_clear">Wyczyść</string>
     <string name="action_select_date">Wybierz datę</string>
     <string name="action_clear_filter">Wyczyść filtr</string>
@@ -17,6 +16,11 @@
     <string name="action_collapse_filters">Zwiń filtry</string>
     <string name="action_send_invoice">Wyślij fakturę</string>
     <string name="action_settings">Ustawienia</string>
+    <string name="action_zoom_in">Powiększ</string>
+    <string name="action_zoom_out">Pomniejsz</string>
+    <string name="state_loading">Ładowanie</string>
+    <string name="state_expanded">Rozwinięte</string>
+    <string name="state_collapsed">Zwinięte</string>
 
     <!-- Login -->
     <string name="login_nip_label">NIP</string>
@@ -40,6 +44,9 @@
     <string name="invoices_tab_issued">Wystawione</string>
     <string name="invoices_tab_received">Otrzymane</string>
     <string name="invoices_date_range">Zakres dat</string>
+    <string name="invoices_date_from">Data od: %1$s</string>
+    <string name="invoices_date_to">Data do: %1$s</string>
+    <string name="invoices_open">Otwórz fakturę</string>
     <plurals name="invoices_count">
         <item quantity="one">%1$s faktura</item>
         <item quantity="few">%1$s faktury</item>
@@ -65,6 +72,7 @@
     <string name="pdf_preview_error">Nie udało się wygenerować PDF</string>
     <string name="pdf_saved_success">Faktura PDF zapisana</string>
     <string name="pdf_save_dialog_title">Zapisz fakturę PDF</string>
+    <string name="pdf_page">Strona %1$d z %2$d</string>
 
     <!-- Send invoice -->
     <string name="send_invoice_title">Wyślij fakturę</string>
@@ -82,6 +90,7 @@
     <string name="send_invoice_items">Pozycje faktury</string>
     <string name="send_invoice_add_item">Dodaj pozycję</string>
     <string name="send_invoice_item_index">Pozycja %1$d</string>
+    <string name="send_invoice_remove_item">Usuń pozycję %1$d</string>
     <string name="send_invoice_description">Opis</string>
     <string name="send_invoice_quantity">Ilość</string>
     <string name="send_invoice_unit">Miara</string>
@@ -105,6 +114,7 @@
     <string name="send_invoice_template_none">Brak zapisanych szablonów</string>
     <string name="send_invoice_save_template">Zapisz jako szablon</string>
     <string name="send_invoice_template_name">Nazwa szablonu</string>
+    <string name="send_invoice_delete_template">Usuń szablon %1$s</string>
     <string name="send_invoice_buyer_type_nip">NIP (Polska)</string>
     <string name="send_invoice_buyer_type_eu">VAT-UE (UE)</string>
     <string name="send_invoice_buyer_country">Kraj</string>

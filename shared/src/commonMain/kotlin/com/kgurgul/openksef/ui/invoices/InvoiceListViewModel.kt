@@ -63,11 +63,16 @@ data class InvoiceListUiState(
     val hasMore: Boolean = false,
     /** True when the KSeF limit of records per query was reached; the range must be narrowed. */
     val isTruncated: Boolean = false,
+    /** True when the next page failed to load; it is requested again only by the user. */
+    val isNextPageError: Boolean = false,
     val subjectType: InvoiceSubjectType = InvoiceSubjectType.ISSUED,
 ) {
-    /** True when a further page can be requested. */
+    /**
+     * True when a further page can be requested while scrolling. A failed page is not requested
+     * again on its own, as that would use up the KSeF limit of metadata queries.
+     */
     val canLoadMore: Boolean
-        get() = hasMore && !isTruncated
+        get() = hasMore && !isTruncated && !isNextPageError
 }
 
 sealed interface InvoiceListEvent {
@@ -140,12 +145,17 @@ class InvoiceListViewModel(private val getInvoicesInteractor: GetInvoicesInterac
                 }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update { it.copy(isLoading = false, isNextPageError = true) }
                     eventChannel.send(
                         InvoiceListEvent.ShowError(e.toUiText(Res.string.error_load_invoices))
                     )
                 }
         }
+    }
+
+    fun onRetryNextPageClick() {
+        _uiState.update { it.copy(isNextPageError = false) }
+        onLoadNextPage()
     }
 
     fun onSubjectTypeChanged(subjectType: InvoiceSubjectType) {
@@ -183,6 +193,7 @@ class InvoiceListViewModel(private val getInvoicesInteractor: GetInvoicesInterac
         _uiState.update {
             it.copy(
                 isLoading = true,
+                isNextPageError = false,
                 currentPage = 0,
                 invoices = if (it.isRefreshing) it.invoices else emptyList(),
                 totalCount = if (it.isRefreshing) it.totalCount else 0,
@@ -265,22 +276,18 @@ class InvoiceListViewModel(private val getInvoicesInteractor: GetInvoicesInterac
             return invoices.filter { invoice -> invoice.matches(trimmed) }
         }
 
-        private fun InvoiceSummary.matches(query: String): Boolean {
-            val fields =
-                listOf(
-                    invoiceNumber,
-                    ksefReferenceNumber,
-                    invoicingDate,
-                    issueDate,
-                    sellerNip,
-                    sellerName,
-                    buyerNip,
-                    buyerName,
-                    net.toPlainString(),
-                    vat.toPlainString(),
-                    gross.toPlainString(),
-                )
-            return fields.any { it.contains(query, ignoreCase = true) }
-        }
+        /** Checks the texts first: formatting the amounts is the expensive part. */
+        private fun InvoiceSummary.matches(query: String): Boolean =
+            invoiceNumber.contains(query, ignoreCase = true) ||
+                ksefReferenceNumber.contains(query, ignoreCase = true) ||
+                sellerName.contains(query, ignoreCase = true) ||
+                buyerName.contains(query, ignoreCase = true) ||
+                sellerNip.contains(query, ignoreCase = true) ||
+                buyerNip.contains(query, ignoreCase = true) ||
+                invoicingDate.contains(query, ignoreCase = true) ||
+                issueDate.contains(query, ignoreCase = true) ||
+                net.toPlainString().contains(query, ignoreCase = true) ||
+                vat.toPlainString().contains(query, ignoreCase = true) ||
+                gross.toPlainString().contains(query, ignoreCase = true)
     }
 }

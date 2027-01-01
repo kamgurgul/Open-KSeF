@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kgurgul.openksef.common.PlatformVerticalScrollbar
+import com.kgurgul.openksef.ui.components.LoadingIndicator
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import openksef.shared.generated.resources.Res
+import openksef.shared.generated.resources.pdf_page
 import openksef.shared.generated.resources.pdf_preview_error
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
@@ -75,7 +77,7 @@ actual fun PdfDocumentView(pdfBytes: ByteArray, modifier: Modifier) {
 
     BoxWithConstraints(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
         when (val current = preview) {
-            PdfPreview.Loading -> Unit
+            PdfPreview.Loading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center))
 
             PdfPreview.Failed ->
                 Text(
@@ -132,7 +134,8 @@ private fun PdfPage(document: PdfPreviewDocument, index: Int, width: Dp, widthPx
         image?.let {
             Image(
                 bitmap = it,
-                contentDescription = null,
+                contentDescription =
+                    stringResource(Res.string.pdf_page, index + 1, document.pageCount),
                 contentScale = ContentScale.FillBounds,
                 filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),

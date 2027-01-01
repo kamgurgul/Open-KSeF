@@ -32,6 +32,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.kgurgul.openksef.ui.navigation.LocalIsInSystemNavigationBar
 import com.kgurgul.openksef.ui.navigation.LocalNativeNavigation
@@ -52,6 +54,12 @@ fun appTopAppBarColors(): TopAppBarColors =
         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
         actionIconContentColor = MaterialTheme.colorScheme.primary,
     )
+
+/** Title of a top app bar, a heading for screen readers. */
+@Composable
+fun TopAppBarTitle(text: String) {
+    Text(text = text, modifier = Modifier.semantics { heading() })
+}
 
 /**
  * Top app bar of the screens, see [appTopAppBarColors]. When the platform provides a system
@@ -79,7 +87,7 @@ fun PrimaryTopAppBar(
         return
     }
     TopAppBar(
-        title = { Text(title) },
+        title = { TopAppBarTitle(title) },
         modifier = modifier,
         navigationIcon = { navigationIcon?.invoke() },
         actions = actions ?: {},

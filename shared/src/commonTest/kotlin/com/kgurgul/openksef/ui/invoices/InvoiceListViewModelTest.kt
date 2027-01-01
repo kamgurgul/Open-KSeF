@@ -194,6 +194,51 @@ class InvoiceListViewModelTest {
     }
 
     @Test
+    fun onLoadNextPage_failure_isRequestedAgainOnlyByRetry() = runTest {
+        var invoiceCallCount = 0
+        val viewModel =
+            createViewModelWithRouter(refreshToken = null) { path ->
+                if (path.endsWith("/invoices/query/metadata")) {
+                    invoiceCallCount++
+                    when (invoiceCallCount) {
+                        1 ->
+                            Pair(
+                                HttpStatusCode.OK,
+                                """{"hasMore": true, "isTruncated": false,
+                                    "invoices": [${invoiceJson("KSEF-001", "FV/001", "A", "B")}]}""",
+                            )
+                        2 -> Pair(HttpStatusCode.InternalServerError, "boom")
+                        else ->
+                            Pair(
+                                HttpStatusCode.OK,
+                                """{"hasMore": false, "isTruncated": false,
+                                    "invoices": [${invoiceJson("KSEF-002", "FV/002", "A", "B")}]}""",
+                            )
+                    }
+                } else {
+                    Pair(HttpStatusCode.NotFound, "{}")
+                }
+            }
+        viewModel.uiState.first { it.invoices.size == 1 && it.canLoadMore }
+
+        viewModel.onLoadNextPage()
+        val failed = viewModel.uiState.first { it.isNextPageError }
+        assertFalse(failed.isLoading)
+        assertFalse(failed.canLoadMore)
+        assertEquals(1, failed.invoices.size)
+
+        // The list is still at its end, but scrolling must not repeat the failed query.
+        viewModel.onLoadNextPage()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, invoiceCallCount)
+
+        viewModel.onRetryNextPageClick()
+        val loaded = viewModel.uiState.first { it.invoices.size == 2 && !it.isLoading }
+        assertFalse(loaded.isNextPageError)
+        assertEquals(3, invoiceCallCount)
+    }
+
+    @Test
     fun onLoadNextPage_truncatedResult_doesNotRequestFurtherPages() = runTest {
         var invoiceCallCount = 0
         val viewModel =

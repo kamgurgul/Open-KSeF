@@ -125,6 +125,26 @@ class InvoiceDetailViewModelTest {
     }
 
     @Test
+    fun onRetryClick_afterFailure_loadsTheInvoice() = runTest {
+        val viewModel =
+            createViewModel(
+                ksefRef = "KSEF-1",
+                responseStatus = HttpStatusCode.OK,
+                responseBody = "<Faktura/>",
+                firstResponseStatus = HttpStatusCode.InternalServerError,
+            )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        assertTrue(viewModel.events.first() is InvoiceDetailEvent.ShowError)
+        assertNull(viewModel.uiState.first { !it.isLoading }.invoiceXml)
+
+        viewModel.onRetryClick()
+
+        val state = viewModel.uiState.first { it.invoiceXml != null }
+        assertEquals("<Faktura/>", state.invoiceXml)
+        assertEquals(false, state.isLoading)
+    }
+
+    @Test
     fun uiState_canExportPdf_reflectsSupportedExporter() = runTest {
         val viewModel =
             createViewModel(
@@ -352,11 +372,13 @@ class InvoiceDetailViewModelTest {
         webRenderer: KsefWebPdfRenderer = FakeKsefWebPdfRenderer(isSupported = false),
         sharer: InvoicePdfSharer = FakeInvoicePdfSharer(),
         environment: KsefEnvironment = KsefEnvironment.TEST,
+        firstResponseStatus: HttpStatusCode = responseStatus,
     ): InvoiceDetailViewModel {
+        var requestCount = 0
         val engine = MockEngine { _ ->
             respond(
                 content = responseBody,
-                status = responseStatus,
+                status = if (requestCount++ == 0) firstResponseStatus else responseStatus,
                 headers =
                     headersOf(HttpHeaders.ContentType, ContentType.Application.Xml.toString()),
             )

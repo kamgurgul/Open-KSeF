@@ -75,6 +75,7 @@ fun DateField(
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val selectDateLabel = stringResource(Res.string.action_select_date)
+    val errorText = error?.asString()
 
     OutlinedTextField(
         value = DateFormatter.format(isoDate),
@@ -87,11 +88,12 @@ fun DateField(
                 Icon(Icons.Default.DateRange, contentDescription = selectDateLabel)
             }
         },
-        isError = error != null,
-        supportingText = error?.let { { Text(it.asString()) } },
+        isError = errorText != null,
+        supportingText = errorText?.let { { Text(it) } },
         singleLine = true,
         modifier =
             modifier
+                .errorSemantics(errorText)
                 // The text field consumes clicks, so they are observed before they reach it.
                 .pointerInput(Unit) {
                     awaitEachGesture {

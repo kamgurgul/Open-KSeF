@@ -51,10 +51,13 @@ import com.kgurgul.openksef.domain.result.SendInvoiceInteractor
 import com.kgurgul.openksef.domain.result.SuggestInvoiceNumberInteractor
 import kotlin.time.Clock
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -160,6 +163,11 @@ data class SendInvoiceUiState(
         get() = items.filter { it.description.isNotBlank() }
 }
 
+sealed interface SendInvoiceEvent {
+    /** The form was rejected; [field] is its first invalid field, a key of the errors. */
+    data class InvalidForm(val field: String) : SendInvoiceEvent
+}
+
 class SendInvoiceViewModel(
     private val sendInvoiceInteractor: SendInvoiceInteractor,
     getSessionNipInteractor: GetSessionNipInteractor,
@@ -172,6 +180,9 @@ class SendInvoiceViewModel(
 ) : ViewModel() {
 
     private val formState = MutableStateFlow(SendInvoiceUiState(issueDate = today().toString()))
+
+    private val eventChannel = Channel<SendInvoiceEvent>(Channel.BUFFERED)
+    val events: Flow<SendInvoiceEvent> = eventChannel.receiveAsFlow()
 
     private var invoiceNumberSuggestionJob: Job? = null
 
@@ -452,6 +463,7 @@ class SendInvoiceViewModel(
                     error = UiText.Resource(Res.string.error_form_invalid),
                 )
             }
+            eventChannel.trySend(SendInvoiceEvent.InvalidForm(errors.keys.first()))
             return
         }
 
@@ -497,8 +509,9 @@ class SendInvoiceViewModel(
         formState.update { it.copy(error = null) }
     }
 
+    /** Checks the fields in the order of the form, so the first error is the topmost one. */
     private fun validate(state: SendInvoiceUiState): Map<String, UiText> {
-        val errors = mutableMapOf<String, UiText>()
+        val errors = linkedMapOf<String, UiText>()
         val required = UiText.Resource(Res.string.error_required)
         val invalidDate = UiText.Resource(Res.string.error_issue_date_invalid)
 
@@ -543,14 +556,6 @@ class SendInvoiceViewModel(
             errors[FIELD_ITEMS] = UiText.Resource(Res.string.error_quantity_invalid)
         }
 
-        if (state.dueDate.isNotBlank() && !isValidIsoDate(state.dueDate)) {
-            errors[FIELD_DUE_DATE] = invalidDate
-        }
-        if (
-            state.paymentStatus != PaymentStatusOption.UNPAID && !isValidIsoDate(state.paymentDate)
-        ) {
-            errors[FIELD_PAYMENT_DATE] = invalidDate
-        }
         if (state.paymentStatus == PaymentStatusOption.PARTIALLY_PAID) {
             // A partial payment covering the whole gross amount is a full payment.
             val paid = Money.fromFormattedString(state.paidAmount)
@@ -558,6 +563,14 @@ class SendInvoiceViewModel(
             if (!paid.isPositive || paid >= totalGross) {
                 errors[FIELD_PAID_AMOUNT] = UiText.Resource(Res.string.error_paid_amount_invalid)
             }
+        }
+        if (
+            state.paymentStatus != PaymentStatusOption.UNPAID && !isValidIsoDate(state.paymentDate)
+        ) {
+            errors[FIELD_PAYMENT_DATE] = invalidDate
+        }
+        if (state.dueDate.isNotBlank() && !isValidIsoDate(state.dueDate)) {
+            errors[FIELD_DUE_DATE] = invalidDate
         }
         if (state.paymentMethod == PaymentMethod.TRANSFER) {
             if (state.bankAccount.isNotBlank() && !BankAccount.isValidNumber(state.bankAccount)) {

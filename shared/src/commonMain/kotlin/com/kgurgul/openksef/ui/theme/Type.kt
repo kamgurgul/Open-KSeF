@@ -18,6 +18,7 @@ package com.kgurgul.openksef.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,12 @@ fun jetBrainsMonoFamily() =
         Font(Res.font.jetbrains_mono_medium, FontWeight.Medium),
         Font(Res.font.jetbrains_mono_semibold, FontWeight.SemiBold),
     )
+
+/**
+ * [jetBrainsMonoFamily] loaded once by [OpenKsefTheme]. Building a family resolves each of its font
+ * resources, which adds up when every text of a list item does it.
+ */
+val LocalMonoFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 
 @Composable
 fun ksefTypography(): Typography {
